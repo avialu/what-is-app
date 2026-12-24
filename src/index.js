@@ -26,6 +26,14 @@ const FONTS = {
 const ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const rnd = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => ABC[b % ABC.length]).join("");
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+// a request's body, or null once it passes the limit, so that nobody can fill the memory
+async function read(req, max) {
+  if (+req.headers.get("content-length") > max) return null;
+  const parts = [];
+  let size = 0;
+  for await (const part of req.body || []) { size += part.byteLength; if (size > max) return null; parts.push(part); }
+  return new Blob(parts).arrayBuffer();
+}
 const clean = (s, n) => String(s ?? "").replace(/[\u0000-\u0008‎‏‪-‮⁦-⁩]/g, "").trim().slice(0, n);
 
 const MAX_PLAYERS = 40;
@@ -34,6 +42,11 @@ const END_MS = 3600e3; // and an hour after its game ended, even if someone left
 const MAX_ROOMS = 10; // new rooms per hour from one network
 const INNER = new Set(["img", "cover", "face", "info", "ws", "again"]); // the only room paths reachable from outside
 const MAX_IMG = 400_000;
+const MAX_FACE = 80_000;
+const MAX_GAME = 1_500_000;
+const isJpeg = (data) => { const b = new Uint8Array(data, 0, Math.min(3, data.byteLength)); return b[0] === 0xff && b[1] === 0xd8; };
+// build.mjs writes the fingerprint of the page's own script into the page. The browser runs that script and no other.
+const SCRIPT = /sha256-[\w+/=]+/.exec(html)[0];
 const MAX_IMAGES = 160;
 const base = (game) => (game || 0) * 1e6; // every game in a room gets its own picture numbers, so phones never show a cached picture from the previous game
 
@@ -43,9 +56,8 @@ export default {
     const p = url.pathname.split("/").filter(Boolean);
     if (p[0] === "api" && p[1] === "room") {
       if (p.length === 2 && req.method === "POST") {
-        if (+req.headers.get("content-length") > 1_500_000) return json({ error: "too big" }, 413);
-        const body = await req.text();
-        if (body.length > 1_500_000) return json({ error: "too big" }, 413);
+        const body = await read(req, MAX_GAME);
+        if (!body) return json({ error: "too big" }, 413);
         if (!(await env.ROOM.get(env.ROOM.idFromName("limit:" + network(req))).hit())) return json({ error: "limit" }, 429);
         for (let i = 0; i < 4; i++) {
           const code = rnd(6);
@@ -77,7 +89,7 @@ export default {
       headers: {
         "content-type": "text/html; charset=utf-8", "cache-control": "no-cache", "x-robots-tag": "noindex",
         "referrer-policy": "no-referrer", "x-content-type-options": "nosniff",
-        "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        "content-security-policy": `default-src 'none'; script-src '${SCRIPT}'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
       },
     });
   },
@@ -151,9 +163,9 @@ export class Room extends DurableObject {
         // pictures of the next game are uploaded while everyone still looks at the podium
         const game = req.headers.has("x-game") ? +req.headers.get("x-game") : this.s.game || 0;
         if (game !== (this.s.game || 0) && !(game === (this.s.game || 0) + 1 && this.s.phase === "end")) return json({ error: "wrong game" }, 409);
-        const data = await req.arrayBuffer();
-        const h = new Uint8Array(data, 0, Math.min(3, data.byteLength));
-        if (data.byteLength > MAX_IMG || h[0] !== 0xff || h[1] !== 0xd8) return json({ error: "bad image" }, 400);
+        const data = await read(req, MAX_IMG);
+        if (!data) return json({ error: "too big" }, 413);
+        if (!isJpeg(data)) return json({ error: "bad image" }, 400);
         this.ctx.storage.sql.exec("INSERT OR REPLACE INTO img VALUES (?, ?)", base(game) + id, data);
         return json({ ok: 1 });
       }
@@ -185,9 +197,9 @@ export class Room extends DurableObject {
     const bg = host && h.get("x-bg");
     const name = me ? me.member || me.name : null;
     if (!bg && !name) return json({ error: "forbidden" }, 403);
-    const data = await req.arrayBuffer();
-    const b = new Uint8Array(data, 0, Math.min(3, data.byteLength));
-    if (data.byteLength > (bg ? MAX_IMG : 80_000) || b[0] !== 0xff || b[1] !== 0xd8) return json({ error: "bad image" }, 400);
+    const data = await read(req, bg ? MAX_IMG : MAX_FACE);
+    if (!data) return json({ error: "too big" }, 413);
+    if (!isJpeg(data)) return json({ error: "bad image" }, 400);
     s.faces ||= {};
     s.fid = (s.fid || 1000) + 1; // a new id each time, so caches never show an old picture
     const old = bg ? s.bg : s.faces[name];
@@ -219,10 +231,10 @@ export class Room extends DurableObject {
   async again(req) {
     const s = this.s;
     if (req.headers.get("x-host") !== s.hostKey) return json({ error: "forbidden" }, 403);
-    const body = await req.text();
-    if (body.length > 1_500_000) return json({ error: "too big" }, 413);
+    const body = await read(req, MAX_GAME);
+    if (!body) return json({ error: "too big" }, 413);
     let b;
-    try { b = JSON.parse(body); } catch { return json({ error: "bad request" }, 400); }
+    try { b = JSON.parse(new TextDecoder().decode(body)); } catch { return json({ error: "bad request" }, 400); }
     if (s.phase !== "end" || b?.game !== (s.game || 0) + 1) return json({ error: "wrong game" }, 409);
     const { members, qs, spare } = cleanGame(b);
     if (members.length < 2 || !qs.length) return json({ error: "need members and questions" }, 400);
