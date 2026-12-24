@@ -33,6 +33,8 @@ const isDuo = (m) => m === "couple" || m === "two";
 const cats = (m) => (isDuo(m) ? CATS.filter((c) => !CROWD.has(c[0])).map((c) => DUO[c[0]] || c) : CATS);
 const cat = (k, m) => cats(m).find((c) => c[0] === k) || CATS.find((c) => c[0] === k) || [k, "💬", ""]; // a room opened before a category was removed
 const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "on"; clearTimeout(toast.t); toast.t = setTimeout(() => (e.className = ""), 3200); };
+// A new screen starts at its heading, so a screen reader reads what changed.
+function arrive(e = $("h1,h2", app)) { if (!e) return; e.tabIndex = -1; e.focus({ preventScroll: true }); }
 // A step that can't be undone needs a second tap within a few seconds. True on the second one.
 function sure(b, ask) {
   if (b.dataset.sure) return true;
@@ -158,6 +160,7 @@ function setup(again) {
   $("#peek").onclick = peek;
   $("#go").onclick = create;
   $("#back").onclick = () => { if (H.busy) return toast("החדר כבר נפתח, עוד רגע"); if (!again) return home(); R.edit = false; H.again = null; R.key = ""; draw(); };
+  arrive();
   $("#ban").value = H.banned; $("#cv").value = H.votes;
   if (H.chat) { $("#fl").textContent = H.chat.msgs.length ? `${fmt(H.chat.msgs.length)} הודעות. בחירת קובץ אחר` : "בחירת הקובץ"; open2(); }
 }
@@ -181,10 +184,10 @@ function modeText() {
   $("#cvl").textContent = `שאלות שלכם ל״${cat("vote", H.mode)[2]}״`;
   $("#gbl").textContent = H.bg ? "החלפת התמונה" : duo ? "בחירת תמונה שלכם" : "בחירת תמונת הקבוצה";
 }
-function open2() { $("#c0").hidden = $("#c2").hidden = $("#c3").hidden = $("#start").hidden = false; people(); dirty(); $("#c0").scrollIntoView({ behavior: "smooth" }); }
+function open2() { $("#c0").hidden = $("#c2").hidden = $("#c3").hidden = $("#start").hidden = false; people(); dirty(); $("#c0").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); }
 function seg(k) { const d = () => $$(`#${k} button`).forEach((b) => b.setAttribute("aria-pressed", +b.dataset.v === H[k])); $(`#${k}`).onclick = (e) => { const b = e.target.closest("button"); if (b) { H[k] = +b.dataset.v; d(); if (k === "n") chosen(); } }; d(); }
 function people() {
-  $("#ppl").innerHTML = H.people.map((p, i) => `<div class="person"><input type="checkbox" data-i="${i}" ${p.on ? "checked" : ""} aria-label="משתתף"><input type="text" data-i="${i}" maxlength="30" value="${esc(p.name)}" placeholder="${esc(p.id || "שם")}" aria-label="שם"><small>${p.n ? fmt(p.n) : ""}</small></div>`).join("");
+  $("#ppl").innerHTML = H.people.map((p, i) => `<div class="person"><label><input type="checkbox" data-i="${i}" ${p.on ? "checked" : ""} aria-label="${esc(p.name || p.id || "שם חדש")} במשחק"></label><input type="text" data-i="${i}" maxlength="30" value="${esc(p.name)}" placeholder="${p.id ? `\u2066${esc(p.id)}\u2069` : "שם"}" aria-label="${p.id ? `השם של ${esc(p.id)}` : "שם"}"><small>${p.n ? fmt(p.n) : ""}</small></div>`).join("");
   $("#ppl").onchange = (e) => { const p = H.people[e.target.dataset.i]; if (e.target.type === "checkbox") p.on = e.target.checked; else { p.name = e.target.value.trim(); if (p.name) p.on = true; people(); } dirty(); };
 }
 const memberNames = () => [...new Set(H.people.filter((p) => p.on && p.name).map((p) => p.name))].slice(0, 40);
@@ -366,13 +369,14 @@ function exit() {
   if (ws) { ws.onclose = ws.onmessage = null; ws.close(); }
   net(true); R.lock?.release?.().catch(() => {}); R.lock = null;
   history.replaceState(null, "", "/");
-  home();
+  home(); arrive();
 }
 function joinForm(msg) {
   R.key = "join"; R.s = null; R.edit = false;
   app.innerHTML = `<section class="join">${crest(R.info)}<h2>${esc(R.info.title)}</h2><p class="lead">מי אתם?</p>
     <div class="chips">${R.info.members.map((m) => `<button data-m="${esc(m)}">${face(R.info, m)}${esc(m)}</button>`).join("")}</div>
     <form id="nf" class="joinrow"><input id="nm" maxlength="20" placeholder="או שם אחר" aria-label="שם"><button>כניסה</button></form><button class="link" id="home">חזרה למסך הראשי</button></section>`;
+  arrive();
   $("#home").onclick = leave;
   if (msg) toast(msg);
   $(".chips").onclick = (e) => { const m = e.target.closest("[data-m]")?.dataset.m; if (m) connect({ name: m, member: m }); };
@@ -431,16 +435,26 @@ function draw() {
   if (R.edit && s.phase === "end") return; // the host is choosing questions for the next game
   R.edit = false;
   const boss = s.me === s.hostId || !s.hostOn;
-  const key = [s.phase, s.i, boss, s.sent ? 1 : 0, s.phase === "lobby" || s.phase === "end" || s.phase === "reveal" ? JSON.stringify([s.players, s.faces, s.bg]) : ""].join("|");
+  const key = [s.phase, s.i, s.sent ? 1 : 0, s.phase === "lobby" || s.phase === "end" || s.phase === "reveal" ? JSON.stringify([boss, s.players, s.faces, s.bg]) : ""].join("|");
   if (key !== R.key) {
     const fresh = R.key.split("|").slice(0, 2).join() !== key.split("|").slice(0, 2).join();
-    const typed = fresh ? "" : $("#act")?.value;
+    const at = fresh ? null : focused();
     R.key = key;
     ({ lobby, write, all, ask, reveal, end })[s.phase](s, boss);
-    if (typed && $("#act")) $("#act").value = typed;
-    if (fresh) { scrollTo(0, 0); if (s.phase === "ask" || s.phase === "all" || (s.phase === "write" && s.actor === s.me)) navigator.vibrate?.(40); }
+    if (at) $(at)?.focus({ preventScroll: true });
+    if (fresh) { scrollTo(0, 0); arrive($(".say") || undefined); if (s.phase === "ask" || s.phase === "all" || (s.phase === "write" && s.actor === s.me)) navigator.vibrate?.(40); }
+  } else if (boss !== R.boss) { // the host dropped or came back: only the controls change, so whoever is typing keeps the keyboard
+    $(".boss")?.remove();
+    app.insertAdjacentHTML("beforeend", bossBar(s, boss));
+    wire(s);
   }
+  R.boss = boss;
   if (s.phase === "ask" || s.phase === "all") patch(s);
+}
+// the focused element, as a selector that finds it again after a redraw
+function focused() {
+  const e = document.activeElement, [k, v] = Object.entries(e?.dataset || {})[0] || [];
+  return !e || !app.contains(e) ? null : e.id ? "#" + e.id : k ? `[data-${k}="${v}"]` : null;
 }
 function top(s) {
   const c = cat(s.q.k, s.mode);
@@ -579,7 +593,7 @@ function reveal(s, boss) {
   // for two, a face next to the answer each one chose, instead of a count
   const picked = (i) => { const l = s.players.filter((p) => r.picks?.[p.id] === i); return l.length ? `<b class="by" aria-label="${esc(l.map((p) => p.name).join(", "))}">${l.map((p) => face(s, p.key)).join("")}</b>` : ""; };
   const list = s.opts.map((o, i) => ({ o, i })).filter((x) => !(same || s.q.k === "vote") || r.counts[x.i]).sort((a, b) => (vote ? r.counts[b.i] - r.counts[a.i] : 0));
-  const list_ = `<div class="res ${r.c ? "slim" : ""} ${pics ? "pics" : ""}">${list.map(({ o, i }) => `<div class="${r.right.includes(i) ? "right" : ""} ${i === s.mine ? "mine" : ""}">${pics ? `<img src="${img(s, pics[i])}" alt="תמונה ${i + 1}">` : `${duo ? "" : `<em style="width:${(r.counts[i] / max) * 100}%"></em>`}${who(s) ? face(s, keyOf(s, o, i)) : ""}<span dir="auto">${esc(o)}${s.subs?.[i] ? `<small>${esc(s.subs[i])}</small>` : ""}</span>`}${duo ? picked(i) : `<b>${r.counts[i]}</b>`}</div>`).join("")}</div>`, fact = `${actor && s.q.k !== "me" ? `<p class="fact">${s.q.k === "fake" ? `הזיוף של ${esc(actor.name)} עבד על ${fooled} מתוך ${votes}` : `${esc(actor.name)} בתפקיד ${esc(s.opts[r.right[0]])}. זיהו ${votes - fooled} מתוך ${votes}`}</p>` : r.fact ? `<p class="fact">${esc(r.fact)}</p>` : ""}`;
+  const list_ = `<div class="res ${r.c ? "slim" : ""} ${pics ? "pics" : ""}">${list.map(({ o, i }) => `<div class="${r.right.includes(i) ? "right" : ""} ${i === s.mine ? "mine" : ""}">${pics ? `<img src="${img(s, pics[i])}" alt="תמונה ${i + 1}${r.right.includes(i) ? ", התשובה הנכונה" : ""}">` : `${duo ? "" : `<em style="width:${(r.counts[i] / max) * 100}%"></em>`}${!vote && r.right.includes(i) ? `<i class="ok" role="img" aria-label="התשובה הנכונה">✓</i>` : ""}${who(s) ? face(s, keyOf(s, o, i)) : ""}<span dir="auto">${esc(o)}${s.subs?.[i] ? `<small>${esc(s.subs[i])}</small>` : ""}</span>`}${duo ? picked(i) : `<b>${r.counts[i]}</b>`}</div>`).join("")}</div>`, fact = `${actor && s.q.k !== "me" ? `<p class="fact">${s.q.k === "fake" ? `הזיוף של ${esc(actor.name)} עבד על ${fooled} מתוך ${votes}` : `${esc(actor.name)} בתפקיד ${esc(s.opts[r.right[0]])}. זיהו ${votes - fooled} מתוך ${votes}`}</p>` : r.fact ? `<p class="fact">${esc(r.fact)}</p>` : ""}`;
   app.innerHTML = `${top(s)}<section class="q ${r.c ? "seen" : ""}">${prompt_(s)}<p class="say ${me.last ? "good" : ""}">${say}</p>
     ${list_ + fact + chat(s)}${stats(s)}
     ${boss ? "" : `<p class="wait">המארח ימשיך לשאלה הבאה</p>`}</section>${bossBar(s, boss)}`;
