@@ -1,0 +1,9 @@
+node_modules/
+.wrangler/
+dist/
+*.zip
+.env*
+.dev.vars
+# never commit real chat exports
+*_chat.txt
+WhatsApp*
