@@ -321,19 +321,18 @@ async function peek() {
   for (const [i, q] of l.entries()) if (l[i] === q) await pics(q, i);
 }
 async function create() {
-  const members = memberNames();
-  if (members.length < 2) return toast("צריך לפחות שני שמות");
-  if (isDuo(H.mode) && members.length !== 2) return toast("במשחק לשניים מסמנים בדיוק שני שמות");
+  const wrong = () => { const n = memberNames().length; return n < 2 ? "צריך לפחות שני שמות" : isDuo(H.mode) && n !== 2 ? "במשחק לשניים מסמנים בדיוק שני שמות" : ""; };
+  if (wrong()) return toast(wrong());
   if (H.busy) return;
   const again = H.again, prog = (t) => { H.prog = t; if ($("#prog")) $("#prog").textContent = t; };
   const free = () => { H.busy = false; prog(""); if ($("#go")) $("#go").disabled = false; };
   H.busy = true;
   if ($("#go")) $("#go").disabled = true;
   if (later || work) prog("מכין שאלות…");
-  await settle();
-  const list = choose(), spare = spares(); // changes from here on are for the next game
-  if (!list.length) { free(); return toast("בחרו לפחות קטגוריה אחת"); }
   try {
+    await settle();
+    const members = memberNames(), list = choose(), spare = spares(); // changes from here on are for the next game
+    if (wrong() || !list.length) { free(); return toast(wrong() || "בחרו לפחות קטגוריה אחת"); }
     const images = [], out = [];
     let k = 0;
     const add = async (f, max) => { const b = await shrink(f, max); if (!b || b.size > 390000) throw 0; images.push(b); return images.length - 1; };

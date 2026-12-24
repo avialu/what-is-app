@@ -50,7 +50,7 @@ Found on the way and fixed: after a room was deleted, a phone that came back fro
 ## 4. Checks
 All screens at 320, 390 and 1280 px as host and as player, in Hebrew (the only language): no layout, touch target or axe-core problems. Before, there were six. The host's path with two games in real browsers, a couple's game, 30 players with 267 disconnections, the room limits and deletion, and `npm test` all pass.
 
-Not checked: a real phone, a real screen reader, and the older Python tests (`again.py`, `duo_ui.py`, `ui.py`, `photo.py`), because Python Playwright wasn't available. Their deletion step was updated for the second tap, and `flow.mjs` covers most of `again.py`.
+Not checked: a real phone, a real screen reader, and the older Python tests (`again.py`, `duo_ui.py`, `ui.py`, `photo.py`), because Python Playwright wasn't available. They were replaced in the second round, below.
 
 ## 5. Review
 The changes were reviewed for correctness, security and speed. Fixed because of it: an accidental double tap counted as a confirmation, leaving and entering the same room quickly could start two connections, and your own choice wasn't marked among pictures. The page's security policy now allows only the page's own script instead of any inline script.
@@ -71,6 +71,24 @@ Tried and dropped, because it didn't help:
 - The room code uses Rubik instead of Karantina. The podium and headings keep Karantina.
 
 ## Left for later
-- Building the questions still takes a few seconds on a weak phone with a very long chat, only now it doesn't block the tap. Moving it to a Web Worker would fix that, but the page's security policy and the single-file build would have to change.
 - Anyone with a room's code can see its name and the names in it before joining. The join screen needs them.
 - `src/app.js` is one file of about 700 lines. Splitting it is possible, but gives players nothing.
+
+# Second round: what was left
+
+| Slice | Result |
+|---|---|
+| Questions in the background | From 4,000 messages, a Web Worker builds the questions. With 30,000 messages and the processor slowed four times, the setup screen is never stuck for more than about 55 ms after a tap |
+| Browser tests | The five Python files became `again.mjs`, `couple.mjs` and `long.mjs`, with `flow.mjs` on the same helpers (`browser.mjs`). They run with the Playwright the other tests already use |
+| Long chats on a phone | The number of messages next to a name broke into two lines from 10,000 up. It stays on one |
+
+Decisions:
+- The worker's script has its own address with a policy that allows it no network at all, since it holds the whole chat. The page's policy gained only `worker-src 'self'`.
+- Short chats are still built on the page: it is instant, and there is nothing to wait for.
+- If the worker can't start (an old phone, or a page left open across a deploy), the page builds the questions itself, as before.
+- "Open a room" waits for the questions of the last change, so what is on the screen is what is played.
+- The worker is closed once a room is open, to give the phone its memory back.
+
+`guard.mjs` failed once in this round: `wrangler dev` lost its connection right after the upload that is cut off, and the next request never arrived. 60 more tries of the same two requests all got the right answer, so the test now sends that request again if it was lost. It must still be refused.
+
+Not checked: a real phone and a real screen reader.
