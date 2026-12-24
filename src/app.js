@@ -583,18 +583,38 @@ function chat(s) {
     return `<div class="msg ${x.m ? "hit" : ""} ${first ? "" : "same"}">${first ? face(s, x.n) : ""}<div>${first ? `<b>${esc(x.n)}</b>` : ""}<span dir="auto">${text(x.t)}</span><time dir="ltr">${esc(x.h)}</time></div></div>`;
   }).join("")}</div>`;
 }
+// The line that tells a player how the question went for them.
+function verdict(s) {
+  const { k } = s.q, { right, counts } = s.result, duo = isDuo(s.mode), mine = s.mine;
+  const { last } = s.players.find((p) => p.id === s.me);
+  const scored = (yes, no) => (last ? `${yes}! +${last}` : no);
+  const LATE = "לא עניתם בזמן";
+  if (k === "cap") return scored(`הכיתוב שלכם קיבל ${last === 300 ? "קול אחד" : `${last / 300} קולות`}`, "הפעם בלי קולות");
+  if (s.imp === s.me) return scored("הייתם המתחזים", "הייתם המתחזים, ונתפסתם");
+  if (s.actor === s.me) return k === "fake" ? scored("הזיוף עבד", "כולם זיהו את הזיוף") : scored("קלעתם", duo ? "הניחוש לא הצליח" : "אף אחד לא זיהה");
+  if (k === "same" || (k === "vote" && duo)) {
+    if (!right.length) return "אף אחד לא בחר";
+    if (mine == null) return LATE;
+    if (k === "same") return scored("אותו ראש", duo ? "כל אחד בכיוון אחר" : "הפעם חשבתם אחרת");
+    return scored("מסכימים", "יש על מה להתווכח");
+  }
+  if (k === "vote") {
+    if (!right.length) return "אף אחד לא הצביע";
+    return scored("כמו הרוב", Math.max(...counts) < 2 ? "אין הסכמה בקבוצה" : "הקבוצה חשבה אחרת");
+  }
+  if (mine == null) return LATE;
+  return right.includes(mine) ? `נכון! +${last}` : "לא הפעם";
+}
 function reveal(s, boss) {
   const r = s.result, me = s.players.find((p) => p.id === s.me), pics = s.q.oi;
   const max = Math.max(1, ...r.counts), votes = r.counts.reduce((a, b) => a + b, 0), fooled = votes - (r.counts[r.right[0]] || 0);
-  const ok = r.right.includes(s.mine);
   const actor = s.players.find((p) => p.id === s.actor);
   const cap = s.q.k === "cap", same = s.q.k === "same", vote = cap || same || s.q.k === "vote", duo = isDuo(s.mode);
-  const say = cap ? (me.last ? `הכיתוב שלכם קיבל ${me.last === 300 ? "קול אחד" : `${me.last / 300} קולות`}! +${me.last}` : "הפעם בלי קולות") : s.imp === s.me ? (me.last ? `הייתם המתחזים! +${me.last}` : "הייתם המתחזים, ונתפסתם") : s.q.k === "fake" && s.actor === s.me ? (me.last ? `הזיוף עבד! +${me.last}` : "כולם זיהו את הזיוף") : s.actor === s.me ? (me.last ? `קלעתם! +${me.last}` : duo ? "הניחוש לא הצליח" : "אף אחד לא זיהה") : same || (duo && vote) ? (!r.right.length ? "אף אחד לא בחר" : s.mine == null ? "לא עניתם בזמן" : me.last ? `${same ? "אותו ראש" : "מסכימים"}! +${me.last}` : duo ? (same ? "כל אחד בכיוון אחר" : "יש על מה להתווכח") : "הפעם חשבתם אחרת") : s.q.k === "vote" ? (!r.right.length ? "אף אחד לא הצביע" : me.last ? `כמו הרוב! +${me.last}` : max < 2 ? "אין הסכמה בקבוצה" : "הקבוצה חשבה אחרת") : s.mine == null ? "לא עניתם בזמן" : ok ? `נכון! +${me.last}` : "לא הפעם";
   // for two, a face next to the answer each one chose, instead of a count
   const picked = (i) => { const l = s.players.filter((p) => r.picks?.[p.id] === i); return l.length ? `<b class="by" aria-label="${esc(l.map((p) => p.name).join(", "))}">${l.map((p) => face(s, p.key)).join("")}</b>` : ""; };
   const list = s.opts.map((o, i) => ({ o, i })).filter((x) => !(same || s.q.k === "vote") || r.counts[x.i]).sort((a, b) => (vote ? r.counts[b.i] - r.counts[a.i] : 0));
   const list_ = `<div class="res ${r.c ? "slim" : ""} ${pics ? "pics" : ""}">${list.map(({ o, i }) => `<div class="${r.right.includes(i) ? "right" : ""} ${i === s.mine ? "mine" : ""}">${pics ? `<img src="${img(s, pics[i])}" alt="תמונה ${i + 1}${r.right.includes(i) ? ", התשובה הנכונה" : ""}">` : `${duo ? "" : `<em style="width:${(r.counts[i] / max) * 100}%"></em>`}${!vote && r.right.includes(i) ? `<i class="ok" role="img" aria-label="התשובה הנכונה">✓</i>` : ""}${who(s) ? face(s, keyOf(s, o, i)) : ""}<span dir="auto">${esc(o)}${s.subs?.[i] ? `<small>${esc(s.subs[i])}</small>` : ""}</span>`}${duo ? picked(i) : `<b>${r.counts[i]}</b>`}</div>`).join("")}</div>`, fact = `${actor && s.q.k !== "me" ? `<p class="fact">${s.q.k === "fake" ? `הזיוף של ${esc(actor.name)} עבד על ${fooled} מתוך ${votes}` : `${esc(actor.name)} בתפקיד ${esc(s.opts[r.right[0]])}. זיהו ${votes - fooled} מתוך ${votes}`}</p>` : r.fact ? `<p class="fact">${esc(r.fact)}</p>` : ""}`;
-  app.innerHTML = `${top(s)}<section class="q ${r.c ? "seen" : ""}">${prompt_(s)}<p class="say ${me.last ? "good" : ""}">${say}</p>
+  app.innerHTML = `${top(s)}<section class="q ${r.c ? "seen" : ""}">${prompt_(s)}<p class="say ${me.last ? "good" : ""}">${verdict(s)}</p>
     ${list_ + fact + chat(s)}${stats(s)}
     ${boss ? "" : `<p class="wait">המארח ימשיך לשאלה הבאה</p>`}</section>${bossBar(s, boss)}`;
   wire(s);

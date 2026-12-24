@@ -4,6 +4,7 @@
   "description": "A party game that turns a WhatsApp chat into a quiz about the people in it",
   "scripts": {
     "build": "node build.mjs",
+    "test": "node test/parse.mjs && node test/media.mjs && node test/quality.mjs && node test/duo.mjs && node test/verdict.mjs",
     "dev": "node build.mjs && wrangler dev",
     "deploy": "node build.mjs && wrangler deploy"
   },
