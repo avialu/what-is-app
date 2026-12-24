@@ -80,9 +80,9 @@ const keep = {
   drop() { return this.do("readwrite", (k) => k.clear()); },
   async photos() {
     const room = H.room, have = new Set(await this.do("readonly", (k) => k.getAllKeys()) || []);
-    rebuild();
+    const { pics } = await gather();
     let n = 0;
-    for (const f of H.pools.pics.slice(0, 90)) {
+    for (const f of pics.slice(0, 90)) {
       if (H.room !== room || have.size > 200) break;
       const key = "p:" + f.name.toLowerCase();
       if (have.has(key)) continue;
@@ -191,29 +191,73 @@ function people() {
   $("#ppl").onchange = (e) => { const p = H.people[e.target.dataset.i]; if (e.target.type === "checkbox") p.on = e.target.checked; else { p.name = e.target.value.trim(); if (p.name) p.on = true; people(); } dirty(); };
 }
 const memberNames = () => [...new Set(H.people.filter((p) => p.on && p.name).map((p) => p.name))].slice(0, 40);
-// Building the questions of a long chat takes a moment. When it does, the tap shows at once and the work waits until the tapping stops.
-let later = 0, cost = 0;
-function rebuild() {
-  const t0 = performance.now();
-  const map = new Map(H.people.filter((p) => p.id).map((p) => [p.id, p.name || p.id]));
-  const msgs = H.chat.msgs.map((m) => ({ ...m, from: map.get(m.from) || m.from }));
-  const ms = memberNames();
-  H.pools = buildPools(msgs, ms, { mode: H.mode, skip: played.all, files: H.chat.files, clean: H.clean, banned: H.banned.split(/[,\n]/).map((s) => s.trim()).filter((s) => s.length > 1), customVotes: H.votes.split("\n").map((s) => s.trim()).filter(Boolean) });
-  H.list = null;
-  cost = performance.now() - t0;
+// The questions of a long chat take seconds to build on a phone, so a Web Worker (questions.js) does it. Short chats, and phones where
+// the worker doesn't start, are done right here.
+const LONG_CHAT = 4000;
+const helper = {
+  w: null, ok: true, chat: null, n: 0, jobs: new Map(),
+  fail() { this.ok = false; this.w?.terminate(); this.w = this.chat = null; for (const j of this.jobs.values()) j(null); this.jobs.clear(); },
+  // between games the phone gets the memory back
+  rest() { if (!this.jobs.size) { this.w?.terminate(); this.w = this.chat = null; } },
+  // null when it couldn't
+  build(chat, opts) {
+    return new Promise((done) => {
+      try {
+        if (!this.w) {
+          this.w = new Worker(QUESTIONS_URL);
+          this.w.onerror = () => this.fail();
+          this.w.onmessage = ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); j?.(data.failed ? null : data); };
+        }
+        const id = ++this.n;
+        this.jobs.set(id, done);
+        // the chat is sent once. Of the files only names and sizes: the pictures stay here
+        this.w.postMessage({ id, opts, ...(this.chat === chat ? {} : { chat: { msgs: [...chat.msgs], files: new Map([...chat.files].map(([k, f]) => [k, { name: f.name, size: f.size }])) } }) });
+        this.chat = chat;
+      } catch { this.fail(); done(null); }
+    });
+  },
+};
+// the questions for what is chosen now: at once for a short chat, a promise for a long one
+function gather() {
+  const { chat } = H, opts = {
+    names: new Map(H.people.filter((p) => p.id).map((p) => [p.id, p.name || p.id])), members: memberNames(), mode: H.mode, skip: new Set(played.all), clean: H.clean,
+    banned: H.banned.split(/[,\n]/).map((s) => s.trim()).filter((s) => s.length > 1), customVotes: H.votes.split("\n").map((s) => s.trim()).filter(Boolean),
+  };
+  const here = () => makePools(chat.msgs, chat.files, opts);
+  if (chat.msgs.length < LONG_CHAT || !helper.ok) return here();
+  return helper.build(chat, opts).then((r) => {
+    if (!r) return here();
+    const file = (f) => chat.files.get(f.name.toLowerCase());
+    for (const l of Object.values(r.pools)) for (const q of l) { if (q.ph1) q.ph1 = file(q.ph1); if (q.ph) q.ph = q.ph.map(file); }
+    return Object.defineProperty(r.pools, "pics", { value: r.pics.map(file) });
+  });
 }
+let later = 0, work = null; // waiting for the tapping to stop, and the build that is running
+function rebuild() {
+  H.list = null;
+  const r = gather();
+  if (!(r instanceof Promise)) { work = null; H.pools = r; return; }
+  const mine = (work = r.then((pools) => { if (work === mine) { work = null; H.pools = pools; H.list = null; } })); // a newer build makes this one stale
+}
+// until the questions match what is chosen
+async function settle() { while (later || work) { if (later) refresh(); await work; } }
 function dirty() {
   autoMode();
   modeText();
   clearTimeout(later);
-  if (cost < 80) return refresh();
-  later = setTimeout(refresh, 400);
+  if (H.chat.msgs.length < LONG_CHAT) return refresh();
+  later = setTimeout(refresh, 200);
   $("#few").textContent = "מעדכן את השאלות…";
 }
 function refresh() {
   clearTimeout(later); later = 0;
   if (!$("#cats")) return; // left the setup screen in the meantime
   rebuild();
+  const job = work;
+  if (job) job.then(() => { if (!work && !later && $("#cats")) offer(); }); else offer();
+}
+// the categories, and how many questions there are
+function offer() {
   const tile = ([k, ic, t, d]) => {
     const c = H.pools[k].length;
     const why = c ? d : k === "photo" || k === "cap" ? "צריך ייצוא כולל מדיה" : k === "pic" ? "צריך ייצוא כולל מדיה, עם תמונות שנשלחו עם כיתוב" : k === "act" ? "צריך לפחות 3 שמות" : "אין מספיק חומר בצ׳אט";
@@ -236,7 +280,7 @@ function chosen() {
   H.list = null; $("#peekbox").innerHTML = "";
   $$("#cats [data-k]").forEach((b) => b.setAttribute("aria-pressed", !b.disabled && H.cats.has(b.dataset.k)));
   $$("#cats [data-all]").forEach((b) => { const l = ready(b.dataset.all === "true"); b.hidden = !l.length; b.textContent = l.every((k) => H.cats.has(k)) ? "לכבות הכול" : "להדליק הכול"; });
-  if (later) return; // the count comes with the new questions
+  if (later || work) return; // the count comes with the new questions
   const n = choose().length, more = ready(true).some((k) => !H.cats.has(k));
   $("#few").textContent = n >= H.n ? "" : !n ? "לא נבחרו משחקונים" : `יש חומר ל־${n} שאלות, אז המשחק יהיה קצר יותר.${more ? " אפשר להדליק גם משחקונים בלי קשר לצ׳אט" : ""}`;
 }
@@ -246,7 +290,7 @@ function picked() {
   for (const [k] of cats(H.mode)) { const l = H.cats.has(k) ? H.pools[k] : H.pools[k].filter((q) => q.own); if (l.length) p[k] = l; }
   return p;
 }
-function choose() { if (later) refresh(); if (!H.list) { const p = picked(); H.list = mix(p, Object.keys(p), H.n, memberNames().length); } return H.list; }
+function choose() { if (!H.list) { const p = picked(); H.list = mix(p, Object.keys(p), H.n, memberNames().length); } return H.list; }
 // a few extra questions without pictures: the server uses them in place of ones that don't fit whoever is really in the room
 function spares() {
   const used = new Set(H.list.flatMap((q) => [...(q.u || []), ...(q.v || [])])), asked = new Set(H.list.flatMap((q) => q.u || [])), p = {};
@@ -255,7 +299,10 @@ function spares() {
   return mix(p, ks, 12, memberNames().length).map(({ u, v, old, own, ...o }) => o);
 }
 async function peek() {
-  const l = choose(), box = $("#peekbox");
+  await settle();
+  const box = $("#peekbox");
+  if (!box) return;
+  const l = choose();
   const item = (q, i) => `<div class="pk" data-i="${i}"><div><small>${cat(q.k, H.mode)[2]}</small><b>${esc(q.q)}</b>${(q.b || q.r || []).map((t) => `<p>${esc(t)}</p>`).join("")}<span class="pks"></span></div><button aria-label="החלפת השאלה">↻</button></div>`;
   const pics = async (q, i) => { for (const f of q.ph || (q.ph1 ? [q.ph1] : [])) try { const b = await shrink(f, 160); const im = new Image(); im.src = URL.createObjectURL(b); $(`.pk[data-i="${i}"] .pks`, box)?.append(im); } catch {} };
   box.innerHTML = `<p class="note">לחיצה על ↻ מחליפה שאלה באחרת מאותה קטגוריה.</p>` + l.map(item).join("");
@@ -277,18 +324,21 @@ async function create() {
   const members = memberNames();
   if (members.length < 2) return toast("צריך לפחות שני שמות");
   if (isDuo(H.mode) && members.length !== 2) return toast("במשחק לשניים מסמנים בדיוק שני שמות");
-  if (!choose().length) return toast("בחרו לפחות קטגוריה אחת");
   if (H.busy) return;
   const again = H.again, prog = (t) => { H.prog = t; if ($("#prog")) $("#prog").textContent = t; };
   const free = () => { H.busy = false; prog(""); if ($("#go")) $("#go").disabled = false; };
   H.busy = true;
   if ($("#go")) $("#go").disabled = true;
+  if (later || work) prog("מכין שאלות…");
+  await settle();
+  const list = choose(), spare = spares(); // changes from here on are for the next game
+  if (!list.length) { free(); return toast("בחרו לפחות קטגוריה אחת"); }
   try {
     const images = [], out = [];
     let k = 0;
     const add = async (f, max) => { const b = await shrink(f, max); if (!b || b.size > 390000) throw 0; images.push(b); return images.length - 1; };
-    for (const q of H.list) {
-      prog(`מכין שאלות ${++k}/${H.list.length}`);
+    for (const q of list) {
+      prog(`מכין שאלות ${++k}/${list.length}`);
       const { ph, ph1, u, v, old, own, ...o } = q;
       try { // a broken photo drops its question, not the game
         if (images.length > 150 && (ph || ph1)) continue;
@@ -298,7 +348,7 @@ async function create() {
       } catch {}
     }
     const game = again ? again.game + 1 : 0;
-    const body = JSON.stringify({ mode: H.mode, title: isDuo(H.mode) ? members.join(/^[א-ת]/.test(members[1]) ? " ו" : " ו־") : H.chat.title, members, questions: out, spare: spares(), secs: H.secs, game });
+    const body = JSON.stringify({ mode: H.mode, title: isDuo(H.mode) ? members.join(/^[א-ת]/.test(members[1]) ? " ו" : " ו־") : H.chat.title, members, questions: out, spare, secs: H.secs, game });
     const r = again ? null : await fetch("/api/room", { method: "POST", body });
     const j = again ? { code: again.code, hostKey: store.get(again.code)?.hostKey } : await r.json();
     if (r?.status === 429) { free(); return toast("נפתחו כבר 10 חדרים בשעה האחרונה מהרשת הזו. נסו שוב מאוחר יותר"); }
@@ -321,10 +371,10 @@ async function create() {
       }
     }
     if (H.bg && H.bg.at !== j.code) { await fetch(`/api/room/${j.code}/face`, { method: "PUT", headers: { "x-host": j.hostKey, "x-bg": "1" }, body: H.bg.b }).catch(() => {}); H.bg.at = j.code; }
-    H.list.forEach((q) => played.add(q));
+    list.forEach((q) => played.add(q));
     H.room = j.code; H.list = null; H.out = null; H.again = null;
     free();
-    (async () => { if (!again) await keep.drop(); await keep.save(); await keep.photos(); })();
+    (async () => { if (!again) await keep.drop(); await keep.save(); await keep.photos(); helper.rest(); })();
     if (again) return R.s && draw();
     store.set(j.code, { hostKey: j.hostKey });
     go(j.code);

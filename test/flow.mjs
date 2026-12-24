@@ -1,37 +1,10 @@
 // The host's whole path in real browsers, with an invented chat and photos: file -> room -> game -> another game -> reload -> delete,
 // and the ways out of each screen. Needs Playwright (Chromium). Run against: npm run dev
-import { createRequire } from "module";
-const { chromium } = createRequire(import.meta.url)("playwright");
-const B = process.env.BASE || "http://127.0.0.1:8787", errs = [];
-const ok = (c, t) => { console.log(c ? "ok  " : "FAIL", t); if (!c) process.exitCode = 1; };
-const br = await chromium.launch();
-async function phone() {
-  const c = await br.newContext({ viewport: { width: 390, height: 780 }, locale: "he-IL", isMobile: true, hasTouch: true, reducedMotion: "reduce" });
-  const p = await c.newPage();
-  p.setDefaultTimeout(15000);
-  p.on("pageerror", (e) => errs.push(e.message));
-  // tests can cut the connection and see the last state
-  await p.addInitScript(() => { const W = WebSocket; window.WebSocket = class extends W { constructor(u) { super(window.__off ? "ws://127.0.0.1:1/" : u); window.__w = this; window.__opened = (window.__opened || 0) + 1; this.addEventListener("message", (e) => { try { const m = JSON.parse(e.data); if (m.t === "state") window.__s = m; } catch {} }); } }; });
-  return p;
-}
-const state = (p) => p.evaluate(() => window.__s);
-const kept = (p) => p.evaluate(() => new Promise((z) => { const q = indexedDB.open("cg", 1); q.onupgradeneeded = () => q.result.createObjectStore("k"); q.onsuccess = () => { const t = q.result.transaction("k").objectStore("k").count(); t.onsuccess = () => { q.result.close(); z(t.result); }; }; }));
-const until = async (f, what) => { for (let i = 0; i < 150; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 100)); } throw new Error("stuck: " + what); };
+import { B, P, chatFiles, finish, kept, ok, phone, play as playAll, state, until } from "./browser.mjs";
 
 const h = await phone();
 await h.goto(B);
-// an invented chat with photos
-const P = ["דנה", "יוסי", "רון", "מאיה"], W = "פיצה חתול מכונית שולחן מקרר אופניים חופשה מטבח גיטרה שכנים מעלית כביסה סדרה קפה מזגן ארנק".split(" ");
-let seed = 5; const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n;
-let t = new Date(2024, 0, 3, 9).getTime(), photos = 0;
-const rows = [];
-for (let i = 0; i < 2500; i++) {
-  t += [6e4, 6e4, 12e4, 18e4, 24e6][rnd(5)];
-  const d = new Date(t), at = `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}, ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`, from = P[rnd(4)];
-  rows.push(`${at} - ${from}: ` + (i % 80 === 7 ? `IMG-${++photos}.jpg (הקובץ מצורף)${photos % 2 ? "\nהכיתוב " + W[rnd(16)] + " " + W[rnd(16)] : ""}` : i % 9 === 0 ? "חחחחח" : `${["למה", "איך", "נשבע", "פתאום"][rnd(4)]} ${W[rnd(16)]} ${W[rnd(16)]} על ${W[rnd(16)]} ${["?", "!!", "", "❤️"][rnd(4)]}`));
-}
-const jpgs = await h.evaluate((n) => Promise.all(Array.from({ length: n }, (_, i) => { const c = document.createElement("canvas"); c.width = 640; c.height = 480; const g = c.getContext("2d"), m = g.createImageData(640, 480); for (let j = 0; j < m.data.length; j++) m.data[j] = j % 4 === 3 ? 255 : Math.random() * 255; g.putImageData(m, 0, 0); g.fillStyle = `hsl(${i * 40} 60% 50%)`; g.fillRect(80, 80, 480, 320); return c.toDataURL("image/jpeg", 0.6).split(",")[1]; })), photos);
-const files = [{ name: "WhatsApp Chat with החברים.txt", mimeType: "text/plain", buffer: Buffer.from(rows.join("\n")) }, ...jpgs.map((d, i) => ({ name: `IMG-${i + 1}.jpg`, mimeType: "image/jpeg", buffer: Buffer.from(d, "base64") }))];
+const files = await chatFiles(h, 2500, 80);
 
 // ---- setup ----
 await h.click("#new"); await h.click("#back"); ok(await h.locator(".home").count(), "setup: back to the home screen");
@@ -57,24 +30,7 @@ ok((await h.locator(".lobby").count()) && (await fetch(`${B}/api/room/${code}/in
 
 // ---- games ----
 const A = [h, g, g2], asked = [];
-async function play() {
-  for (let step = 0; step < 400; step++) {
-    const s = await state(h);
-    if (s.phase === "end") break;
-    if (s.phase === "reveal") {
-      const id = `${s.game}:${s.i}`;
-      if (asked.at(-1)?.id !== id) asked.push({ id, text: JSON.stringify([s.q.q, s.q.b, s.q.img, s.q.k === "imp" ? s.result.fact : s.q.k === "act" ? id : s.q.k === "fake" ? s.opts : 0]) });
-      if (await h.locator("[data-a=next]").count()) await h.click("[data-a=next]").catch(() => {});
-    } else for (const [j, p] of A.entries()) {
-      if (await p.locator("#sa").count()) { await p.fill("#act", "אני בדרך " + j).catch(() => {}); await p.click("#sa", { timeout: 800 }).catch(() => {}); }
-      const o = p.locator(".opts button:not([disabled]):not(.own)"), c = await o.count();
-      if (c) await o.nth((step + j) % c).click({ timeout: 800 }).catch(() => {});
-    }
-    await h.waitForTimeout(60);
-  }
-  await h.waitForSelector("#pod:not([hidden])");
-  return state(h);
-}
+const play = () => playAll(A, { onReveal: (s) => asked.push({ text: JSON.stringify([s.q.q, s.q.b, s.q.img, s.q.k === "imp" ? s.result.fact : s.q.k === "act" ? `${s.game}:${s.i}` : s.q.k === "fake" ? s.opts : 0]) }) });
 await h.click("[data-a=next]"); let s = await play();
 ok(s.past.length === 1 && s.players.some((p) => p.score > 0), "game 1 ends with scores");
 await h.click("#go"); await Promise.all(A.map((p) => p.waitForSelector(".lobby")));
@@ -110,5 +66,4 @@ ok((await h.locator(".setup").count()) && (await h.evaluate(() => window.__opene
 // ---- no connection ----
 await g.route("**/info", (r) => r.abort()); await g.goto(`${B}/r/ABCDEF`); await g.waitForFunction(() => document.querySelector("#in")?.textContent.includes("אין חיבור"));
 ok(true, "no connection: says so"); await g.click("#home"); await g.waitForTimeout(2500); ok(await g.locator(".home").count(), "and there is a way out");
-ok(!errs.length, "no page errors " + errs.join("; "));
-await br.close();
+await finish();

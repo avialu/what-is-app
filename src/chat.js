@@ -463,6 +463,11 @@ function buildPools(msgs, members, { skip = new Set(), banned = [], files = new 
   return pools;
 }
 
+// the questions of a chat, with the names the host chose. names: Map from the name in the export to the name in the game
+function makePools(msgs, files, { names, members, ...opts }) {
+  return buildPools(msgs.map((m) => ({ ...m, from: names.get(m.from) || m.from })), members, { ...opts, files });
+}
+
 // a short fingerprint, so "already played" can be remembered without keeping the messages themselves
 function hash(t) { let a = 5381, b = 52711; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = (a * 33) ^ c; b = (b * 31) ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
 
