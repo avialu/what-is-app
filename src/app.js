@@ -33,6 +33,14 @@ const isDuo = (m) => m === "couple" || m === "two";
 const cats = (m) => (isDuo(m) ? CATS.filter((c) => !CROWD.has(c[0])).map((c) => DUO[c[0]] || c) : CATS);
 const cat = (k, m) => cats(m).find((c) => c[0] === k) || CATS.find((c) => c[0] === k) || [k, "💬", ""]; // a room opened before a category was removed
 const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "on"; clearTimeout(toast.t); toast.t = setTimeout(() => (e.className = ""), 3200); };
+// A step that can't be undone needs a second tap within a few seconds. True on the second one.
+function sure(b, ask) {
+  if (b.dataset.sure) return true;
+  const label = b.textContent;
+  b.dataset.sure = 1; b.textContent = ask;
+  setTimeout(() => { delete b.dataset.sure; b.textContent = label; }, 4000);
+  return false;
+}
 
 // face: round profile picture, or the first letter when there is none
 const FC = ["#ff6b57", "#ffd23f", "#7fd1ae", "#8ec5ff", "#f3a6d0", "#c9b6ff"];
@@ -98,7 +106,7 @@ function setup(again) {
   H.again = again || null; H.list = null; H.prog = "";
   if (!again) bg(H.bg?.url);
   app.innerHTML = `<section class="setup">
-    <h2>${again ? "משחק נוסף" : "משחק חדש"}</h2>${again ? `<p class="lead">כל השחקנים נשארים בחדר. השאלות מתחלפות והניקוד מתאפס.</p><button class="link" id="back">חזרה לתוצאות</button>` : ""}
+    <h2>${again ? "משחק נוסף" : "משחק חדש"}</h2>${again ? `<p class="lead">כל השחקנים נשארים בחדר. השאלות מתחלפות והניקוד מתאפס.</p>` : ""}<button class="link back" id="back">${again ? "חזרה לתוצאות" : "חזרה למסך הראשי"}</button>
     <div class="card" id="c1"><h3>1. הצ׳אט</h3>
       <p>בוואטסאפ: פותחים את הקבוצה או את הצ׳אט הפרטי, ⋮ או השם למעלה, <b>ייצוא צ׳אט</b>, ושומרים את הקובץ. כדי לשחק עם תמונות, בוחרים <b>כולל מדיה</b>.</p>
       <label class="file"><input type="file" id="f" multiple><span id="fl">בחירת הקובץ</span></label>
@@ -150,7 +158,7 @@ function setup(again) {
   $("#cv").onchange = (e) => { H.votes = e.target.value; dirty(); };
   $("#peek").onclick = peek;
   $("#go").onclick = create;
-  if ($("#back")) $("#back").onclick = () => { R.edit = false; H.again = null; R.key = ""; draw(); };
+  $("#back").onclick = () => { if (H.busy) return toast("החדר כבר נפתח, עוד רגע"); if (!again) return home(); R.edit = false; H.again = null; R.key = ""; draw(); };
   $("#ban").value = H.banned; $("#cv").value = H.votes;
   if (H.chat) { $("#fl").textContent = H.chat.msgs.length ? `${fmt(H.chat.msgs.length)} הודעות. בחירת קובץ אחר` : "בחירת הקובץ"; open2(); }
 }
@@ -314,25 +322,46 @@ async function go(code) {
   code = code.toUpperCase();
   history.replaceState(null, "", "/r/" + code);
   R.code = code; R.s = null; R.key = "";
-  app.innerHTML = `<p class="wait">נכנסים…</p>`;
+  app.innerHTML = `<section class="join"><p class="wait" id="in" role="status">נכנסים…</p><button class="link" id="home">חזרה למסך הראשי</button></section>`;
+  $("#home").onclick = leave;
   for (let t = 0; ; t++) {
     try {
       const r = await fetch(`/api/room/${code}/info`);
+      if (R.code !== code) return; // gave up waiting
       if (r.status === 404) { history.replaceState(null, "", "/"); home(); return toast("החדר לא קיים או שכבר נסגר"); }
       if (r.ok) { R.info = await r.json(); break; }
     } catch {}
+    if (R.code !== code) return;
+    if (t) $("#in").textContent = "אין חיבור לחדר. מנסים שוב…";
     await new Promise((r) => setTimeout(r, Math.min(5000, 800 * (t + 1))));
+    if (R.code !== code) return;
   }
   bg(R.info.bg ? img(R.info, R.info.bg) : "");
   const me = store.get(code);
   if (me?.hostKey) await keep.load(code);
+  if (R.code !== code) return;
   if (me?.token) connect({}); else joinForm();
+}
+// Back to the home screen: in the home-screen app there is no browser button for it.
+function leave() {
+  if (H.busy) return toast("המשחק הבא כבר נפתח, עוד רגע");
+  exit();
+}
+// Forgets the room, so that nothing reconnects to it later from another screen.
+function exit() {
+  const ws = R.ws;
+  R.stop = true; R.ws = R.s = R.code = R.pend = null; R.key = "";
+  if (ws) { ws.onclose = ws.onmessage = null; ws.close(); }
+  net(true); R.lock?.release?.().catch(() => {}); R.lock = null;
+  history.replaceState(null, "", "/");
+  home();
 }
 function joinForm(msg) {
   R.key = "join"; R.s = null; R.edit = false;
   app.innerHTML = `<section class="join">${crest(R.info)}<h2>${esc(R.info.title)}</h2><p class="lead">מי אתם?</p>
     <div class="chips">${R.info.members.map((m) => `<button data-m="${esc(m)}">${face(R.info, m)}${esc(m)}</button>`).join("")}</div>
-    <form id="nf" class="joinrow"><input id="nm" maxlength="20" placeholder="או שם אחר" aria-label="שם"><button>כניסה</button></form></section>`;
+    <form id="nf" class="joinrow"><input id="nm" maxlength="20" placeholder="או שם אחר" aria-label="שם"><button>כניסה</button></form><button class="link" id="home">חזרה למסך הראשי</button></section>`;
+  $("#home").onclick = leave;
   if (msg) toast(msg);
   $(".chips").onclick = (e) => { const m = e.target.closest("[data-m]")?.dataset.m; if (m) connect({ name: m, member: m }); };
   $("#nf").onsubmit = (e) => { e.preventDefault(); const n = $("#nm").value.trim(); n ? connect({ name: n }) : toast("צריך שם כדי להיכנס"); };
@@ -360,7 +389,7 @@ function connect(who) {
     R.ws = null;
     if (e.code === 4004 && H.room === R.code) { keep.drop(); H.room = null; }
     if (e.code === 4004 && R.s?.phase === "end" && e.reason !== "closed") { R.stop = true; net(true); if (R.edit) { R.edit = false; R.key = ""; draw(); } $$("#wipe,#go,#edit").forEach((x) => x.remove()); return toast("החדר נמחק. התוצאות נשארות כאן עד שתצאו"); }
-    if (e.code === 4004) { history.replaceState(null, "", "/"); home(); return toast("החדר נסגר"); }
+    if (e.code === 4004) { exit(); return toast("החדר נסגר"); }
     if (e.code === 4001) { R.stop = true; store.set(R.code, {}); joinForm("יצאתם מהחדר"); return; }
     if (e.code === 4002) { R.stop = true; R.key = ""; app.innerHTML = `<section class="join"><h2>המשחק פתוח בחלון אחר</h2><button class="big" id="bk">להמשיך כאן</button></section>`; $("#bk").onclick = () => connect({}); return; }
     if (R.key === "join" && !store.get(R.code)?.token && !R.who.name) return;
@@ -409,7 +438,7 @@ function bossBar(s, boss) {
   if (!boss) return "";
   return `<footer class="boss">${s.phase === "reveal" ? `<button class="big" data-a="next">${s.i + 1 >= s.n ? "לתוצאות" : "הלאה"}</button>` : `<button class="link" data-a="skip">דילוג על השאלה</button>`}${s.me === s.hostId ? `<button class="link" data-a="finish">סיום המשחק</button>` : ""}</footer>`;
 }
-function wire(s) { $$("[data-a]").forEach((b) => (b.onclick = () => { if (b.dataset.a === "finish" && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = "בטוח? לחיצה נוספת מסיימת"; return; } send({ t: b.dataset.a, i: s.i }) || toast("אין חיבור כרגע. מתחבר שוב"); })); }
+function wire(s) { $$("[data-a]").forEach((b) => (b.onclick = () => { if (b.dataset.a === "finish" && !sure(b, "בטוח? לחיצה נוספת מסיימת")) return; send({ t: b.dataset.a, i: s.i }) || toast("אין חיבור כרגע. מתחבר שוב"); })); }
 
 const won = (l) => (l?.length ? l.join(" ו") : "אף אחד");
 const lastWon = (s) => won(s.past[s.past.length - 1]);
@@ -424,7 +453,10 @@ function lobby(s, boss) {
     <h3>בפנים: ${s.players.length}</h3>
     <div class="chips">${s.players.map((p) => `<span class="${p.on ? "" : "off"}">${face(s, p.key)}${esc(p.name)}${p.id === s.hostId ? " 👑" : ""}${cups(p)}${s.me === s.hostId && p.id !== s.me ? ` <button data-kick="${p.id}" aria-label="הוצאת ${esc(p.name)}">✕</button>` : ""}</span>`).join("")}</div>
     <label class="file mine"><input type="file" id="mf" accept="image/*"><span>${s.faces?.[s.players.find((p) => p.id === s.me).key] ? "החלפת תמונת הפרופיל שלי" : "הוספת תמונת פרופיל או סלפי"}</span></label>
-    ${boss ? `<button class="big" data-a="next">מתחילים</button>` : `<p class="wait">מחכים למארח שיתחיל</p>`}</section>`;
+    ${boss ? `<button class="big" data-a="next">מתחילים</button>` : `<p class="wait">מחכים למארח שיתחיל</p>`}
+    <button class="link" id="${s.me === s.hostId ? "wipe" : "home"}">${s.me === s.hostId ? "לבטל את המשחק ולמחוק את החדר" : "יציאה מהחדר"}</button></section>`;
+  if ($("#home")) $("#home").onclick = () => { if (send({ t: "leave" })) store.set(s.code, {}); leave(); };
+  wipe();
   $("#mf").onchange = async (e) => {
     const f = e.target.files[0];
     if (!f) return;
@@ -546,7 +578,8 @@ function end(s) {
     <button class="big" id="share" disabled>שליחת הפודיום בוואטסאפ</button><button class="link" id="save" hidden>שמירת התמונה</button>
     <ol class="rank full">${r.map((p) => `<li class="${p.id === s.me ? "me" : ""}">${face(s, p.key)}<span>${esc(p.name)}${cups(p)}</span><b>${fmt(p.score)}</b></li>`).join("")}</ol>
     ${s.past?.length > 1 ? `<h3>מי ניצח עד עכשיו</h3><ol class="rank">${s.past.map((l, i) => `<li><small>משחק ${s.game + 2 - s.past.length + i}</small><span>${esc(won(l))}</span></li>`).join("")}</ol>` : ""}
-    ${s.me === s.hostId ? `<button class="big" id="go" ${H.busy ? "disabled" : ""}>משחק נוסף, אותם שחקנים</button><div id="prog" role="status">${esc(H.prog)}</div>${H.lost && H.room === s.code ? `<p class="note">הדף נטען מחדש, אז המשחק הבא יהיה בלי תמונות. כדי להחזיר אותן בוחרים שוב את הקובץ ב״שינוי קטגוריות״.</p>` : ""}<button class="btn alt" id="edit">שינוי קטגוריות והגדרות</button><button class="link" id="wipe">לסגור את החדר ולמחוק הכול</button>` : `<p class="wait">הישארו כאן. אם המארח יפתח משחק נוסף, תיכנסו אליו אוטומטית</p>`}</section>`;
+    ${s.me === s.hostId ? `<button class="big" id="go" ${H.busy ? "disabled" : ""}>משחק נוסף, אותם שחקנים</button><div id="prog" role="status">${esc(H.prog)}</div>${H.lost && H.room === s.code ? `<p class="note">הדף נטען מחדש, אז המשחק הבא יהיה בלי תמונות. כדי להחזיר אותן בוחרים שוב את הקובץ ב״שינוי קטגוריות״.</p>` : ""}<button class="btn alt" id="edit">שינוי קטגוריות והגדרות</button><button class="link" id="wipe">לסגור את החדר ולמחוק הכול</button>` : `<p class="wait">הישארו כאן. אם המארח יפתח משחק נוסף, תיכנסו אליו אוטומטית</p>`}<button class="link" id="home">חזרה למסך הראשי</button></section>`;
+  $("#home").onclick = () => { const open = !R.stop; leave(); if (open && !R.code) toast(`אפשר לחזור לתוצאות עם הקוד ${s.code}`); };
   podium(s, r).then((b) => {
     if (!$("#pod")) return;
     const url = URL.createObjectURL(b), file = new File([b], "podium.jpg", { type: "image/jpeg" });
@@ -566,8 +599,9 @@ function end(s) {
     if (!H.chat || H.room !== s.code) { if (H.room !== s.code) H.chat = null; return edit(); } // this phone no longer has the chat: choose the file again
     H.again = s; rebuild(); create();
   };
-  if ($("#wipe")) $("#wipe").onclick = () => send({ t: "wipe" });
+  wipe();
 }
+const wipe = () => { const b = $("#wipe"); if (b) b.onclick = () => sure(b, "בטוח? לחיצה נוספת מוחקת את החדר לכולם") && (send({ t: "wipe" }) || toast("אין חיבור כרגע. מתחבר שוב")); };
 // ---------- podium picture ----------
 const pic1 = (u) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = u; });
 async function podium(s, r) {
