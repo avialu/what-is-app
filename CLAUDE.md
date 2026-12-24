@@ -17,8 +17,8 @@ Avia owns the project and often works from a phone.
 - UI change: look at it at phone size, as host and as player.
 
 ## Deploy
-- Cloudflare Worker `what-is-app`, on Avia's personal account. This repository isn't connected to it yet, so a push here does not deploy.
-- Once it is connected, every push to `main` goes live (Workers Builds), possibly in the middle of someone's game.
+- Cloudflare Worker `what-is-app`, on Avia's personal account, builds from this repository.
+- Every push to `main` goes live (Workers Builds), possibly in the middle of someone's game.
 
 ## Rules
 - Always: free plans only, run the checks above before saying something is done, work on a branch with a PR, merge to `main` only when Avia approves, no passwords or keys in code, commits, PRs or logs (they are Cloudflare secrets), and ask Avia before deleting data, rooms or Cloudflare resources or making anything public.
