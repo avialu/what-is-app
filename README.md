@@ -8,7 +8,11 @@ A party game that turns a WhatsApp chat into a quiz about the people in it. One 
 |---|---|---|---|
 | ![Home screen](docs/screenshots/home.png) | ![Who wrote this message?](docs/screenshots/question.png) | ![The answer with the messages around it](docs/screenshots/answer.png) | ![The final podium](docs/screenshots/podium.png) |
 
-The chat in the screenshots is invented.
+A whole short game, as the host sees it:
+
+<img src="docs/screenshots/game.gif" width="300" alt="A game from joining the room to the podium: buttons squash when pressed, percentages and points count up, and the podium rises">
+
+The chat in the pictures is invented.
 
 ## How it works
 
