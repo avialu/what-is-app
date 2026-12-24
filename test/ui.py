@@ -42,4 +42,4 @@ with sync_playwright() as p:
     h.wait_for_selector(".res,.end",timeout=35000)
     if seen[top]==1:seen[top]=2;h.wait_for_timeout(400);h.screenshot(path=f"/tmp/ui/5_{len(seen)}rev.png",full_page=True)
   h.wait_for_selector("#pod:not([hidden])");h.wait_for_timeout(500);h.screenshot(path="/tmp/ui/6end.png",full_page=True);print("steps",step,list(seen),"state",s)
-  g[0].wait_for_timeout(300);h.click("#wipe");h.click("#wipe");g[0].wait_for_selector(".home");print("wiped",h.request.get(f"{B}/api/room/{code}/info").status,"errs",errs)
+  g[0].wait_for_timeout(300);h.click("#wipe");h.wait_for_timeout(500);h.click("#wipe");g[0].wait_for_selector(".home");print("wiped",h.request.get(f"{B}/api/room/{code}/info").status,"errs",errs)

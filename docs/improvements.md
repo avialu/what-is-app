@@ -10,14 +10,14 @@ What was already good, and stays: the look (dark green, yellow, Karantina headin
 | Severity | Finding | Where |
 |---|---|---|
 | High | "Close the room and delete everything" acts on the first tap, next to another button, and can't be undone | `src/app.js:569` |
-| High | Every tap on a person or a name in the setup freezes the screen: 5.4 s with 60,000 messages on a slowed processor. Picking 6 random messages shuffles the whole chat | `src/chat.js:112`, used at `:273` |
-| High | No way back from the setup, join, lobby and results screens. Opened from the home screen there is no browser back button either | `src/app.js:103`, `:331`, `:419`, `:542` |
-| Medium | Every redraw throws away the focus. If the host drops while someone is typing, the phone's keyboard closes; a screen reader is not told that the question changed | `src/app.js:387` |
+| High | Every tap on a person or a name in the setup freezes the screen: 5.4 s with 60,000 messages on a slowed processor. For each question the whole chat is scanned to find wrong answers | `src/chat.js:271` |
+| High | No way back from the setup, join, lobby and results screens. Opened from the home screen there is no browser back button either | `src/app.js:97`, `:331`, `:418`, `:543` |
+| Medium | Every redraw throws away the focus. If the host drops while someone is typing, the phone's keyboard closes; a screen reader is not told that the question changed | `src/app.js:396` |
 | Medium | "Entering…" stays forever, with no explanation, when there is no connection | `src/app.js:317` |
-| Medium | Starting a game means scrolling past the whole setup, about four screens on a phone | `src/app.js:135` |
+| Medium | Starting a game means scrolling past the whole setup, about four screens on a phone | `src/app.js:120` |
 | Medium | A picture upload is read whole before its size is checked, so one player could fill the room's memory | `src/index.js:142`, `:176` |
 | Medium | The fonts come from Google: every player's address goes to a third party, and the page waits for another server | `build.mjs:4` |
-| Low | Text that is too faint: your own option (2.9:1), small text on the right answer (3.6:1), the reason a category is unavailable | `src/style.css:34`, `:60`, `:80` |
+| Low | Text that is too faint: your own option (2.9:1), small text on the right answer (3.6:1), the reason a category is unavailable | `src/style.css:34`, `:80`, `:81` |
 | Low | The right answer is marked by colour alone | `src/style.css:60` |
 | Low | Small touch targets: remove a player, the "Adjustments" line | `src/style.css:37`, `:41` |
 | Low | The room code is set in Karantina, where 3, 5 and S are hard to tell apart when read aloud | `src/style.css:8` |
@@ -34,3 +34,43 @@ Small slices, each one commit, checked before the next:
 4. **Fonts from our own server**.
 5. **Upload size** checked before reading.
 6. **Clearer code** for the answer line, with a test.
+
+## 3. What was done
+| Slice | Result |
+|---|---|
+| Safe and never stuck | Deleting a room and ending a game take two separate taps. Setup, join, lobby and results lead back. The entry screen says when there is no connection |
+| Setup on the phone | A tap shows in about 20 ms instead of 5.4 s (60,000 messages, processor slowed four times). The questions are rebuilt once the tapping stops. "Open a room" and "Start" stay at the bottom of the screen |
+| Accessibility | A new screen starts at its heading, typing survives the host dropping, a check mark on the right answer, readable faint texts, touch targets of 44 px, a readable room code |
+| Fonts | Served by the Worker. First paint went from about 500 to 410 ms on a slowed phone, and nothing goes to Google |
+| Upload size | A body over the limit is dropped while it is read, also when its size isn't declared |
+| Clearer code | `verdict` in app.js replaces the nested expression. Old and new were compared on 258,048 combinations, with no difference |
+
+Found on the way and fixed: after a room was deleted, a phone that came back from another app reconnected to it and was thrown out of the setup screen, right when the host was exporting a new chat.
+
+## 4. Checks
+All screens at 320, 390 and 1280 px as host and as player, in Hebrew (the only language): no layout, touch target or axe-core problems. Before, there were six. The host's path with two games in real browsers, a couple's game, 30 players with 267 disconnections, the room limits and deletion, and `npm test` all pass.
+
+Not checked: a real phone, a real screen reader, and the older Python tests (`again.py`, `duo_ui.py`, `ui.py`, `photo.py`), because Python Playwright wasn't available. Their deletion step was updated for the second tap, and `flow.mjs` covers most of `again.py`.
+
+## 5. Review
+The changes were reviewed for correctness, security and speed. Fixed because of it: an accidental double tap counted as a confirmation, leaving and entering the same room quickly could start two connections, and your own choice wasn't marked among pictures. The page's security policy now allows only the page's own script instead of any inline script.
+
+Tried and dropped, because it didn't help:
+| Idea | Measured | Verdict |
+|---|---|---|
+| Shuffle only part of the list when choosing a few messages | No difference | Dropped. The time went to comparing every message, so that was changed instead: building the questions takes about a fifth less |
+| Remember the word count of each message | About 5% | Dropped, not worth the code |
+| Load the fonts ahead of the page | No difference in first paint | Dropped |
+
+## Decisions
+- The look stays. It is distinct and already fits the game, so the work went into use and reliability.
+- One branch and one PR with a commit for each slice, instead of a PR for each, because the round ran without stops for approval.
+- The host can delete the room from the lobby too. Until now a room opened by mistake could only be left behind.
+- No "leave" button in the middle of a question, where a wrong tap would cost the game. Closing the app is enough.
+- The skills were read and used from their sources and not copied into this repository.
+- The room code uses Rubik instead of Karantina. The podium and headings keep Karantina.
+
+## Left for later
+- Building the questions still takes a few seconds on a weak phone with a very long chat, only now it doesn't block the tap. Moving it to a Web Worker would fix that, but the page's security policy and the single-file build would have to change.
+- Anyone with a room's code can see its name and the names in it before joining. The join screen needs them.
+- `src/app.js` is one file of about 700 lines. Splitting it is possible, but gives players nothing.
