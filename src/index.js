@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import html from "./index.html";
+import questions from "./questions.txt";
 import icon180 from "./icons/icon-180.png";
 import icon192 from "./icons/icon-192.png";
 import icon512 from "./icons/icon-512.png";
@@ -46,6 +47,8 @@ const MAX_FACE = 80_000;
 const MAX_GAME = 1_500_000;
 const isJpeg = (data) => { const b = new Uint8Array(data, 0, Math.min(3, data.byteLength)); return b[0] === 0xff && b[1] === 0xd8; };
 // build.mjs writes the fingerprint of the page's own script into the page. The browser runs that script and no other.
+// and the address of the script that builds questions in the background
+const QUESTIONS = /\/questions-\w+\.js/.exec(html)[0];
 const SCRIPT = /sha256-[\w+/=]+/.exec(html)[0];
 const MAX_IMAGES = 160;
 const base = (game) => (game || 0) * 1e6; // every game in a room gets its own picture numbers, so phones never show a cached picture from the previous game
@@ -76,6 +79,7 @@ export default {
     if (req.method !== "GET") return json({ error: "not found" }, 404);
     if (p[0] === "robots.txt") return new Response("User-agent: WhatsApp\nUser-agent: facebookexternalhit\nAllow: /\n\nUser-agent: *\nDisallow: /\n");
     if (p[0] === "manifest.webmanifest" && p.length === 1) return new Response(MANIFEST, { headers: { "content-type": "application/manifest+json", "cache-control": "public, max-age=3600" } });
+    if (url.pathname === QUESTIONS) return new Response(questions, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=31536000, immutable", "content-security-policy": "default-src 'none'", "x-content-type-options": "nosniff" } });
     if (p[0] === "icons" && p.length === 2 && ICONS[p[1]]) return new Response(ICONS[p[1]], { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
     if (p[0] === "fonts" && p.length === 2 && Object.hasOwn(FONTS, p[1])) return new Response(FONTS[p[1]], { headers: { "content-type": "font/woff2", "cache-control": "public, max-age=31536000, immutable" } });
     if (p.length && p[0] !== "r") return new Response("not found", { status: 404 });
@@ -89,7 +93,7 @@ export default {
       headers: {
         "content-type": "text/html; charset=utf-8", "cache-control": "no-cache", "x-robots-tag": "noindex",
         "referrer-policy": "no-referrer", "x-content-type-options": "nosniff",
-        "content-security-policy": `default-src 'none'; script-src '${SCRIPT}'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
+        "content-security-policy": `default-src 'none'; script-src '${SCRIPT}'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
       },
     });
   },
