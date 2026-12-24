@@ -47,7 +47,7 @@ with sync_playwright() as p:
   C=[h,g]
   for n in ("רון","מאיה"):
     q=pg();q.goto(f"{B}/r/{code}");q.locator(f".chips button[data-m='{n}']").click();q.wait_for_selector(".lobby");C.append(q)
-  print(h.inner_text("h2"),"|",h.inner_text(".catline"));h.click("[data-a=next]");print("group:",play(C,"grp"));h.click("#wipe");h.wait_for_selector(".home")
+  print(h.inner_text("h2"),"|",h.inner_text(".catline"));h.click("[data-a=next]");print("group:",play(C,"grp"));h.click("#wipe");h.click("#wipe");h.wait_for_selector(".home")
   # no chat at all, for two
   h.click("#new");h.click("#nochat");assert h.locator("#mode").is_hidden()
   for n,x in enumerate(["רון","מאיה"]):h.locator("#ppl input[type=text]").nth(n).fill(x);h.locator("#ppl input[type=text]").nth(n).blur();h.wait_for_timeout(150)

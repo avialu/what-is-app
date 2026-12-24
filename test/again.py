@@ -72,7 +72,7 @@ with sync_playwright() as p:
   ok(len(set(texts))==len(texts),f"{len(texts)} questions over three games, none repeated "+str([t for t in set(texts) if texts.count(t)>1]));ok(len(set(imgs))==len(imgs),f"{len(imgs)} photos shown, all loaded, none from a previous game")
   h.wait_for_timeout(400);h.screenshot(path="/tmp/ui/10end3.png",full_page=True)
   g=A[1];g.evaluate("window.__off=1;window.__w.close()");g.wait_for_timeout(400);late.evaluate("window.__off=1;window.__w.close()")
-  h.click("#wipe");h.wait_for_selector(".home");ok(h.evaluate("new Promise(z=>{const q=indexedDB.open('cg');q.onsuccess=()=>{const t=q.result.transaction('k').objectStore('k').count();t.onsuccess=()=>z(t.result)}})")==0,"room deleted: the chat is gone from the host's phone")
+  h.click("#wipe");h.click("#wipe");h.wait_for_selector(".home");ok(h.evaluate("new Promise(z=>{const q=indexedDB.open('cg');q.onsuccess=()=>{const t=q.result.transaction('k').objectStore('k').count();t.onsuccess=()=>z(t.result)}})")==0,"room deleted: the chat is gone from the host's phone")
   g.evaluate("window.__off=0");g.wait_for_timeout(7000);ok(g.evaluate("document.querySelector('#net').hidden") and g.locator(".end").count()==1,"a phone that was away stops reconnecting and keeps the results")
   ok(not errs,"no page errors "+str(errs))
 raise SystemExit(1 if bad else 0)
