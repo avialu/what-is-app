@@ -4,10 +4,12 @@ import questions from "./questions.txt";
 import icon180 from "./icons/icon-180.png";
 import icon192 from "./icons/icon-192.png";
 import icon512 from "./icons/icon-512.png";
-import karantinaHebrew from "./fonts/karantina-hebrew.woff2";
-import karantinaLatin from "./fonts/karantina-latin.woff2";
-import rubikHebrew from "./fonts/rubik-hebrew.woff2";
-import rubikLatin from "./fonts/rubik-latin.woff2";
+import handjetHebrew from "./fonts/handjet-hebrew.woff2";
+import handjetLatin from "./fonts/handjet-latin.woff2";
+import plexHebrew400 from "./fonts/plex-hebrew-400.woff2";
+import plexLatin400 from "./fonts/plex-latin-400.woff2";
+import plexHebrew600 from "./fonts/plex-hebrew-600.woff2";
+import plexLatin600 from "./fonts/plex-latin-600.woff2";
 import rubikLatinExt from "./fonts/rubik-latin-ext.woff2";
 import rubikCyrillic from "./fonts/rubik-cyrillic.woff2";
 import rubikArabic from "./fonts/rubik-arabic.woff2";
@@ -16,11 +18,12 @@ import rubikArabic from "./fonts/rubik-arabic.woff2";
 const ICONS = { "icon-180.png": icon180, "icon-192.png": icon192, "icon-512.png": icon512 };
 const MANIFEST = JSON.stringify({
   id: "/", name: "What is app?", short_name: "What is app?", lang: "he", dir: "rtl",
-  start_url: "/", scope: "/", display: "standalone", background_color: "#0d3b36", theme_color: "#0d3b36",
+  start_url: "/", scope: "/", display: "standalone", background_color: "#080a1a", theme_color: "#080a1a",
   icons: [192, 512].map((n) => ({ src: `/icons/icon-${n}.png`, sizes: `${n}x${n}`, type: "image/png", purpose: "any maskable" })),
 });
 const FONTS = {
-  "karantina-hebrew.woff2": karantinaHebrew, "karantina-latin.woff2": karantinaLatin, "rubik-hebrew.woff2": rubikHebrew, "rubik-latin.woff2": rubikLatin,
+  "handjet-hebrew.woff2": handjetHebrew, "handjet-latin.woff2": handjetLatin, "plex-hebrew-400.woff2": plexHebrew400, "plex-latin-400.woff2": plexLatin400,
+  "plex-hebrew-600.woff2": plexHebrew600, "plex-latin-600.woff2": plexLatin600,
   "rubik-latin-ext.woff2": rubikLatinExt, "rubik-cyrillic.woff2": rubikCyrillic, "rubik-arabic.woff2": rubikArabic,
 };
 

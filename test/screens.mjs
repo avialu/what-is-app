@@ -47,6 +47,7 @@ async function phone(w) {
 }
 async function look(p, name, w) {
   await wait(120);
+  await p.evaluate(() => Promise.race([Promise.allSettled(document.getAnimations().map((a) => a.finished)), new Promise((r) => setTimeout(r, 900))])); // things have moved into place
   const at = `${name}@${w}`;
   await p.screenshot({ path: `${OUT}/${w}_${name}.png`, fullPage: true });
   const r = await p.evaluate(() => {

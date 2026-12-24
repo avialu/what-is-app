@@ -9,29 +9,29 @@ const store = {
 };
 const CATS = [
   // from the chat: the history holds the one right answer
-  ["quote", "💬", "מי אמר את זה", "ציטוט אמיתי מהצ׳אט"],
-  ["pair", "↩️", "מי אמר למי", "שתי הודעות ברצף. מי כתב כל אחת?"],
-  ["most", "🏆", "מי הכי", "מי חופר, מי הורג שיחות"],
-  ["word", "🔤", "מה המילה", "משלימים מילה חסרה"],
-  ["photo", "📸", "תמונות", "מי שלח את התמונה?"],
-  ["pic", "🖼️", "מה התמונה", "עם איזו תמונה נשלח הכיתוב?"],
-  ["next", "⏭️", "מה נכתב אחר כך", "בוחרים את ההמשך האמיתי"],
+  ["quote", "מי אמר את זה", "ציטוט אמיתי מהצ׳אט"],
+  ["pair", "מי אמר למי", "שתי הודעות ברצף. מי כתב כל אחת?"],
+  ["most", "מי הכי", "מי חופר, מי הורג שיחות"],
+  ["word", "מה המילה", "משלימים מילה חסרה"],
+  ["photo", "תמונות", "מי שלח את התמונה?"],
+  ["pic", "מה התמונה", "עם איזו תמונה נשלח הכיתוב?"],
+  ["next", "מה נכתב אחר כך", "בוחרים את ההמשך האמיתי"],
   // not from the chat: GENERAL in chat.js
-  ["cap", "✍️", "כתבו כיתוב", "הכיתוב המצחיק ביותר מנצח"],
-  ["fake", "🕵️", "אמיתי או מזויף", "ממציאים הודעה, תופסים את הזיוף"],
-  ["vote", "👉", "על הקבוצה", "מי עצלן, מי יודע הכול"],
-  ["me", "🪞", "מי מכיר אותי", "אחד עונה בסוד, כולם מנחשים"],
-  ["same", "🧠", "אותו ראש", "כולם בוחרים בסוד. בחרתם אותו דבר? נקודות"],
-  ["act", "🎭", "את מי אני מחקה", "אחד מחקה, כולם מנחשים"],
-  ["imp", "🎯", "המתחזה", "לאחד יש מילה אחרת. 3 שחקנים ומעלה"],
+  ["cap", "כתבו כיתוב", "הכיתוב המצחיק ביותר מנצח"],
+  ["fake", "אמיתי או מזויף", "ממציאים הודעה, תופסים את הזיוף"],
+  ["vote", "על הקבוצה", "מי עצלן, מי יודע הכול"],
+  ["me", "מי מכיר אותי", "אחד עונה בסוד, כולם מנחשים"],
+  ["same", "אותו ראש", "כולם בוחרים בסוד. בחרתם אותו דבר? נקודות"],
+  ["act", "את מי אני מחקה", "אחד מחקה, כולם מנחשים"],
+  ["imp", "המתחזה", "לאחד יש מילה אחרת. 3 שחקנים ומעלה"],
 ];
 const catsOf = (general) => CATS.map((c) => c[0]).filter((k) => GENERAL.has(k) === general);
 // a game for two: other names for some categories, and no categories that need a crowd
-const DUO = { most: ["most", "📊", "המספרים שלנו", "כמה הודעות, כמה לבבות, כמה התנצלויות"], vote: ["vote", "👉", "מי מאיתנו", "בוחרים בסוד ורואים אם אתם מסכימים"], me: ["me", "🪞", "כמה מכירים אותי", "אחד עונה בסוד, השני מנחש"], same: ["same", "🧠", "אותו ראש", "שניכם בוחרים בסוד. אותו דבר? נקודות"] };
+const DUO = { most: ["most", "המספרים שלנו", "כמה הודעות, כמה לבבות, כמה התנצלויות"], vote: ["vote", "מי מאיתנו", "בוחרים בסוד ורואים אם אתם מסכימים"], me: ["me", "כמה מכירים אותי", "אחד עונה בסוד, השני מנחש"], same: ["same", "אותו ראש", "שניכם בוחרים בסוד. אותו דבר? נקודות"] };
 const CROWD = new Set(["quote", "pair", "photo", "act", "fake", "cap", "imp"]);
 const isDuo = (m) => m === "couple" || m === "two";
 const cats = (m) => (isDuo(m) ? CATS.filter((c) => !CROWD.has(c[0])).map((c) => DUO[c[0]] || c) : CATS);
-const cat = (k, m) => cats(m).find((c) => c[0] === k) || CATS.find((c) => c[0] === k) || [k, "💬", ""]; // a room opened before a category was removed
+const cat = (k, m) => cats(m).find((c) => c[0] === k) || CATS.find((c) => c[0] === k) || [k, ""]; // a room opened before a category was removed
 const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "on"; clearTimeout(toast.t); toast.t = setTimeout(() => (e.className = ""), 3200); };
 // A new screen starts at its heading, so a screen reader reads what changed.
 function arrive(e = $("h1:not([aria-hidden]),h2", app)) { if (!e) return; e.tabIndex = -1; e.focus({ preventScroll: true }); }
@@ -45,7 +45,7 @@ function sure(b, ask) {
 }
 
 // face: round profile picture, or the first letter when there is none
-const FC = ["#ff6b57", "#ffd23f", "#7fd1ae", "#8ec5ff", "#f3a6d0", "#c9b6ff"];
+const FC = ["#ff9aa8", "#ffd98a", "#86ecc4", "#9ad4ff", "#f5aef2", "#beb6ff"];
 const tint = (n) => FC[[...String(n)].reduce((a, c) => a + c.charCodeAt(0), 0) % FC.length];
 const face = (s, name, cls = "") => { const id = s.faces?.[name]; return id ? `<img class="face ${cls}" src="${img(s, id)}" alt="">` : `<i class="face ${cls}" style="background:${tint(name)}" aria-hidden="true">${esc([...String(name)][0] || "")}</i>`; };
 const bg = (u) => { const e = $("#bg"); if (e.dataset.u !== (u || "")) { e.dataset.u = u || ""; e.style.backgroundImage = u ? `url("${u}")` : ""; } };
@@ -57,12 +57,13 @@ document.addEventListener("error", (e) => { const t = e.target; if (t.tagName !=
 // ---------- home ----------
 function home() {
   bg(); R.edit = false; H.again = null;
-  app.innerHTML = `<section class="home">
-    <h1 dir="ltr">What is<br>app?</h1>
+  app.innerHTML = `<section class="home"><canvas id="hero" aria-hidden="true"></canvas>
+    <h1 dir="ltr">What is app?</h1>
     <p class="lead">צ׳אט הוואטסאפ שלכם הופך למשחק, לקבוצה או לשניים. אחד פותח, כולם משחקים מהטלפון.</p>
     <button class="big" id="new">פותחים משחק</button>
     <form id="jf" class="joinrow"><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" dir="ltr" placeholder="קוד חדר" aria-label="קוד חדר"><button>כניסה</button></form>
   </section>`;
+  hero($("#hero"));
   $("#new").onclick = () => setup();
   $("#jf").onsubmit = (e) => { e.preventDefault(); const c = $("#code").value.trim().toUpperCase(); if (c.length === 6) go(c); else toast("בקוד יש 6 תווים"); };
 }
@@ -181,7 +182,7 @@ function modeText() {
   $("#h0").textContent = duo ? (file ? "זיהינו צ׳אט של שניים" : "משחק לשניים") : file ? `זיהינו קבוצה. ${n} אנשים במשחק` : "מי משחק?";
   $("#mnote").textContent = H.mode === "couple" ? `${from}כולל שאלות זוגיות.` : duo ? `${from}בלי שאלות רומנטיות.` : !file && n < 2 ? "שני שמות: משחק לשניים. שלושה ומעלה: משחק קבוצתי." : from + (sizeOf(n) === "l" ? "בקבוצה גדולה יש פחות סבבים של אדם אחד." : "");
   $("#h2").textContent = duo ? "2. מי השניים?" : "2. מי בקבוצה?";
-  $("#cvl").textContent = `שאלות שלכם ל״${cat("vote", H.mode)[2]}״`;
+  $("#cvl").textContent = `שאלות שלכם ל״${cat("vote", H.mode)[1]}״`;
   $("#gbl").textContent = H.bg ? "החלפת התמונה" : duo ? "בחירת תמונה שלכם" : "בחירת תמונת הקבוצה";
 }
 function open2() { $("#c0").hidden = $("#c2").hidden = $("#c3").hidden = $("#start").hidden = false; people(); dirty(); $("#c0").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); }
@@ -258,13 +259,13 @@ function refresh() {
 }
 // the categories, and how many questions there are
 function offer() {
-  const tile = ([k, ic, t, d]) => {
+  const tile = ([k, t, d]) => {
     const c = H.pools[k].length;
     const why = c ? d : k === "photo" || k === "cap" ? "צריך ייצוא כולל מדיה" : k === "pic" ? "צריך ייצוא כולל מדיה, עם תמונות שנשלחו עם כיתוב" : k === "act" ? "צריך לפחות 3 שמות" : "אין מספיק חומר בצ׳אט";
-    return `<button data-k="${k}" ${c ? "" : "disabled"}><i>${ic}</i><b>${t}</b><small>${why}</small></button>`;
+    return `<button data-k="${k}" ${c ? "" : "disabled"}>${icon(k)}<b>${t}</b><small>${why}</small></button>`;
   };
-  const part = (general, t, d) => `<div class="part"><div><h4>${t}</h4><p class="note">${d}</p></div><button class="btn alt" data-all="${general}"></button></div><div class="cats">${cats(H.mode).filter((c) => GENERAL.has(c[0]) === general).map(tile).join("")}</div>`;
-  $("#cats").innerHTML = (H.chat.msgs.length ? part(false, "💬 מבוסס צ׳אט", "התשובה נמצאת בהיסטוריה של הצ׳אט") : "") + part(true, "🎲 בלי קשר לצ׳אט", H.chat.msgs.length ? "ממציאים, מצביעים ומנחשים. עד רבע מהשאלות" : "ממציאים, מצביעים ומנחשים");
+  const part = (general, t, d) => `<div class="part"><div><h4>${icon(general ? "dice" : "quote")} ${t}</h4><p class="note">${d}</p></div><button class="btn alt" data-all="${general}"></button></div><div class="cats">${cats(H.mode).filter((c) => GENERAL.has(c[0]) === general).map(tile).join("")}</div>`;
+  $("#cats").innerHTML = (H.chat.msgs.length ? part(false, "מבוסס צ׳אט", "התשובה נמצאת בהיסטוריה של הצ׳אט") : "") + part(true, "בלי קשר לצ׳אט", H.chat.msgs.length ? "ממציאים, מצביעים ומנחשים. עד רבע מהשאלות" : "ממציאים, מצביעים ומנחשים");
   $("#cats").onclick = (e) => {
     const b = e.target.closest("button");
     if (!b) return;
@@ -303,7 +304,7 @@ async function peek() {
   const box = $("#peekbox");
   if (!box) return;
   const l = choose();
-  const item = (q, i) => `<div class="pk" data-i="${i}"><div><small>${cat(q.k, H.mode)[2]}</small><b>${esc(q.q)}</b>${(q.b || q.r || []).map((t) => `<p>${esc(t)}</p>`).join("")}<span class="pks"></span></div><button aria-label="החלפת השאלה">↻</button></div>`;
+  const item = (q, i) => `<div class="pk" data-i="${i}"><div><small>${cat(q.k, H.mode)[1]}</small><b>${esc(q.q)}</b>${(q.b || q.r || []).map((t) => `<p>${esc(t)}</p>`).join("")}<span class="pks"></span></div><button aria-label="החלפת השאלה">↻</button></div>`;
   const pics = async (q, i) => { for (const f of q.ph || (q.ph1 ? [q.ph1] : [])) try { const b = await shrink(f, 160); const im = new Image(); im.src = URL.createObjectURL(b); $(`.pk[data-i="${i}"] .pks`, box)?.append(im); } catch {} };
   box.innerHTML = `<p class="note">לחיצה על ↻ מחליפה שאלה באחרת מאותה קטגוריה.</p>` + l.map(item).join("");
   box.onclick = (e) => {
@@ -489,7 +490,7 @@ function draw() {
   if (key !== R.key) {
     const fresh = R.key.split("|").slice(0, 2).join() !== key.split("|").slice(0, 2).join();
     const at = fresh ? null : focused();
-    R.key = key;
+    R.key = key; app.classList.toggle("fresh", fresh); // things move into place on a new screen, not on every redraw
     ({ lobby, write, all, ask, reveal, end })[s.phase](s, boss);
     if (at) $(at)?.focus({ preventScroll: true });
     if (fresh) { scrollTo(0, 0); arrive($(".say") || undefined); if (s.phase === "ask" || s.phase === "all" || (s.phase === "write" && s.actor === s.me)) navigator.vibrate?.(40); }
@@ -508,7 +509,7 @@ function focused() {
 }
 function top(s) {
   const c = cat(s.q.k, s.mode);
-  return `<header class="top"><span>${s.i + 1}/${s.n}</span><b>${c[1]} ${c[2]}</b><span id="clock"></span></header><div class="bar">${s.phase === "reveal" ? "" : `<i id="bar"></i>`}</div>`;
+  return `<header class="top"><span>${s.i + 1}/${s.n}</span><b>${icon(s.q.k)} ${c[1]}</b><span id="clock"></span></header><div class="bar">${s.phase === "reveal" ? "" : `<i id="bar"></i>`}</div>`;
 }
 function bossBar(s, boss) {
   if (!boss) return "";
@@ -518,16 +519,16 @@ function wire(s) { $$("[data-a]").forEach((b) => (b.onclick = () => { if (b.data
 
 const won = (l) => (l?.length ? l.join(" ו") : "אף אחד");
 const lastWon = (s) => won(s.past[s.past.length - 1]);
-const cups = (p) => (p.wins ? ` <small class="cup">🏆${p.wins}</small>` : "");
+const cups = (p) => (p.wins ? ` <small class="cup">${icon("cup", "ניצחונות")}${p.wins}</small>` : "");
 const crest = (s) => (s.bg ? `<img class="crest" src="${img(s, s.bg)}" alt="">` : "");
 function lobby(s, boss) {
   const link = `${location.origin}/r/${s.code}`;
-  app.innerHTML = `<section class="lobby">${crest(s)}<h2>${esc(s.title)}</h2>${s.past?.length ? `<p class="lead">משחק ${s.game + 1}. המנצח הקודם: <b>${esc(lastWon(s))}</b> 🏆</p>` : ""}
-    <div class="codebox"><small>קוד החדר</small><strong dir="ltr">${s.code}</strong></div>
+  app.innerHTML = `<section class="lobby">${crest(s)}<h2>${esc(s.title)}</h2>${s.past?.length ? `<p class="lead">משחק ${s.game + 1}. המנצח הקודם: <b>${esc(lastWon(s))}</b></p>` : ""}
+    <div class="codebox"><small>קוד החדר</small><strong dir="ltr">${[...s.code].map((x) => `<span>${x}</span>`).join("")}</strong></div>
     <div class="two"><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(link)}">שליחה בוואטסאפ</a><button class="btn alt" id="cp">העתקת קישור</button></div>
     <p class="catline">${s.n} שאלות</p>
     <h3>בפנים: ${s.players.length}</h3>
-    <div class="chips">${s.players.map((p) => `<span class="${p.on ? "" : "off"}">${face(s, p.key)}${esc(p.name)}${p.id === s.hostId ? " 👑" : ""}${cups(p)}${s.me === s.hostId && p.id !== s.me ? ` <button data-kick="${p.id}" aria-label="הוצאת ${esc(p.name)}">✕</button>` : ""}</span>`).join("")}</div>
+    <div class="chips">${s.players.map((p) => `<span class="${p.on ? "" : "off"}">${face(s, p.key)}${esc(p.name)}${p.id === s.hostId ? icon("crown", "מארח") : ""}${cups(p)}${s.me === s.hostId && p.id !== s.me ? ` <button data-kick="${p.id}" aria-label="הוצאת ${esc(p.name)}">✕</button>` : ""}</span>`).join("")}</div>
     <label class="file mine"><input type="file" id="mf" accept="image/*"><span>${s.faces?.[s.players.find((p) => p.id === s.me).key] ? "החלפת תמונת הפרופיל שלי" : "הוספת תמונת פרופיל או סלפי"}</span></label>
     ${boss ? "" : `<p class="wait">מחכים למארח שיתחיל</p>`}
     <button class="link" id="${s.me === s.hostId ? "wipe" : "home"}">${s.me === s.hostId ? "לבטל את המשחק ולמחוק את החדר" : "יציאה מהחדר"}</button>
@@ -562,7 +563,7 @@ function write(s, boss) {
     $("#sa").onclick = () => send({ t: "act", text: $("#act").value }) || toast("אין חיבור כרגע. מתחבר שוב");
   } else {
     const [h, p] = { act: ["חיקוי בהכנה אצל", "עוד רגע תנחשו את מי מחקים"], fake: ["זיוף בהכנה אצל", "עוד רגע תחפשו את ההודעה המזויפת"], me: ["תשובה סודית אצל", "עוד רגע תנחשו מה נבחר"] }[k];
-    app.innerHTML = `${top(s)}<section class="q"><h1 aria-hidden="true">${cat(k)[1]}</h1><h2>${h} ${esc(a?.name)}</h2><p class="lead">${p}</p></section>${bossBar(s, boss)}`;
+    app.innerHTML = `${top(s)}<section class="q"><div class="busy">${icon(k)}</div><h2>${h} ${esc(a?.name)}</h2><p class="lead">${p}</p></section>${bossBar(s, boss)}`;
   }
   wire(s);
 }
@@ -705,34 +706,39 @@ async function podium(s, r) {
   const W = 1080, HH = 1350, c = document.createElement("canvas"), g = c.getContext("2d");
   c.width = W; c.height = HH;
   const top3 = r.slice(0, 3);
-  await Promise.race([Promise.all([document.fonts.load("700 100px Karantina", "אב1"), document.fonts.load("600 40px Rubik", "אב1")]), new Promise((z) => setTimeout(z, 2500))]).catch(() => {});
+  await Promise.race([Promise.all(["700 100px Handjet", "600 40px Plex"].map((f) => document.fonts.load(f, "אבA1"))), new Promise((z) => setTimeout(z, 2500))]).catch(() => {});
   const [back, ...fs] = await Promise.all([s.bg ? pic1(img(s, s.bg)) : null, ...top3.map((p) => (s.faces?.[p.key] ? pic1(img(s, s.faces[p.key])) : null))]);
   const cover = (i, x, y, w, h) => { const k = Math.max(w / i.width, h / i.height); g.drawImage(i, x + (w - i.width * k) / 2, y + (h - i.height * k) / 2, i.width * k, i.height * k); };
-  g.fillStyle = "#0d3b36"; g.fillRect(0, 0, W, HH);
-  if (back) { cover(back, 0, 0, W, HH); g.fillStyle = "rgba(8,42,39,.74)"; g.fillRect(0, 0, W, HH); }
-  const fit = (t, f, size, max) => { do g.font = `${f[0]} ${size}px ${f[1]}, Rubik, sans-serif`; while (g.measureText(t).width > max && (size -= 3) > 22); };
+  const INK = "#080a1a", SOFT = "#aab2e0", sq = (x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
+  const drawn = (k, x, y, u, c) => { for (let j = 0; j < 11; j++) for (let i = 0; i < 11; i++) if (lit(k, i, j)) sq(x + i * u, y + j * u, u * 0.84, u * 0.84, 1, c); };
+  g.fillStyle = INK; g.fillRect(0, 0, W, HH);
+  if (back) { cover(back, 0, 0, W, HH); g.fillStyle = "rgba(8,10,26,.78)"; g.fillRect(0, 0, W, HH); }
+  else for (let y = 20; y < HH; y += 40) for (let x = 20; x < W; x += 40) sq(x - 2, y - 2, 4, 4, 2, "#232a5c");
+  const fit = (t, f, size, max) => { do g.font = `${f[0]} ${size}px ${f[1]}, Plex, Rubik, sans-serif`; while (g.measureText(t).width > max && (size -= 3) > 22); };
   g.textAlign = "center"; g.direction = "rtl";
-  g.fillStyle = "#ffd23f"; fit("What is app?\u200e", [700, "Karantina"], 170, 960); g.fillText("What is app?\u200e", W / 2, 175);
-  g.fillStyle = "#dcf8c6"; fit(s.title, [600, "Rubik"], 48, 960); g.fillText(s.title, W / 2, 245);
-  if (s.past?.length > 1) { g.fillStyle = "#a9cfc6"; const t = `משחק ${s.game + 1} · המנצח הקודם: ${won(s.past[s.past.length - 2])}`; fit(t, [500, "Rubik"], 36, 960); g.fillText(t, W / 2, 305); }
-  const spots = [{ x: 540, h: 470, c: "#ffd23f", r: 122 }, { x: 206, h: 330, c: "#dcf8c6", r: 98 }, { x: 874, h: 240, c: "#ff8f7f", r: 98 }];
+  g.fillStyle = "#fff"; fit("What is app?\u200e", [700, "Handjet"], 150, 960); g.fillText("What is app?\u200e", W / 2, 150);
+  g.fillStyle = "#8fe9ff"; fit(s.title, [600, "Plex"], 46, 960); g.fillText(s.title, W / 2, 222);
+  if (s.past?.length > 1) { g.fillStyle = SOFT; const t = `משחק ${s.game + 1} · המנצח הקודם: ${won(s.past[s.past.length - 2])}`; fit(t, [400, "Plex"], 34, 960); g.fillText(t, W / 2, 278); }
+  // each step is a column of lights, solid at the top and scattering towards the ground
+  const spots = [{ x: 540, h: 480, c: "#5dffa0", r: 116 }, { x: 206, h: 340, c: "#8fe9ff", r: 94 }, { x: 874, h: 250, c: "#8f9bff", r: 94 }];
   top3.forEach((p, i) => {
-    const o = spots[i], w = 310, y = HH - 70 - o.h;
-    g.fillStyle = o.c; g.beginPath(); g.roundRect(o.x - w / 2, y, w, o.h + 90, [34, 34, 0, 0]); g.fill();
-    g.fillStyle = "#12211f"; g.font = "700 170px Karantina, Rubik, sans-serif"; g.fillText(String(i + 1), o.x, y + 160);
-    g.font = "600 42px Rubik, sans-serif"; g.fillText(fmt(p.score), o.x, y + 218);
-    const cy = y - 100 - o.r;
-    g.save(); g.beginPath(); g.arc(o.x, cy, o.r, 0, 7); g.clip();
+    const o = spots[i], w = 312, y = HH - 70 - o.h, x = o.x - w / 2, solid = 208, u = 26;
+    sq(x, y, w - 4, solid - 4, 10, o.c);
+    for (let j = 0; y + solid + j * u < HH - 74; j++) for (let k = 0; k < 12; k++) { const z = Math.max(5, 22 - j * 1.9); sq(x + k * u + (22 - z) / 2, y + solid + j * u + (22 - z) / 2, z, z, 2, o.c); }
+    g.fillStyle = INK; g.font = "700 170px Handjet, Plex, sans-serif"; g.fillText(String(i + 1), o.x, y + 128);
+    g.font = "600 44px Plex, sans-serif"; g.fillText(fmt(p.score), o.x, y + 184);
+    const cy = y - 92 - o.r, box = () => { g.beginPath(); g.roundRect(o.x - o.r, cy - o.r, o.r * 2, o.r * 2, o.r * 0.5); };
+    g.save(); box(); g.clip();
     if (fs[i]) cover(fs[i], o.x - o.r, cy - o.r, o.r * 2, o.r * 2);
-    else { g.fillStyle = tint(p.key); g.fillRect(o.x - o.r, cy - o.r, o.r * 2, o.r * 2); g.fillStyle = "#12211f"; g.font = `600 ${o.r}px Rubik, sans-serif`; g.textBaseline = "middle"; g.fillText([...p.name][0], o.x, cy + 6); g.textBaseline = "alphabetic"; }
+    else { g.fillStyle = tint(p.key); g.fillRect(o.x - o.r, cy - o.r, o.r * 2, o.r * 2); g.fillStyle = INK; g.font = `600 ${o.r}px Plex, Rubik, sans-serif`; g.textBaseline = "middle"; g.fillText([...p.name][0], o.x, cy + 6); g.textBaseline = "alphabetic"; }
     g.restore();
-    g.lineWidth = 10; g.strokeStyle = o.c; g.beginPath(); g.arc(o.x, cy, o.r, 0, 7); g.stroke();
-    if (!i) { g.font = "96px sans-serif"; g.fillText("👑", o.x, cy - o.r - 14); }
-    g.fillStyle = "#fff"; fit(p.name, [700, "Karantina"], 80, w); g.fillText(p.name, o.x, y - 24);
+    g.lineWidth = 9; g.strokeStyle = o.c; box(); g.stroke();
+    if (!i) drawn("crown", o.x - 55, cy - o.r - 122, 10, o.c);
+    g.fillStyle = "#fff"; fit(p.name, [600, "Plex"], 50, w); g.fillText(p.name, o.x, y - 26);
   });
-  g.fillStyle = "#12211f"; g.fillRect(0, HH - 70, W, 70);
-  g.fillStyle = "#a9cfc6"; const strip = s.past?.length > 1 ? "ניצחונות: " + s.players.filter((p) => p.wins).sort((a, b) => b.wins - a.wins).slice(0, 5).map((p) => `${p.name} ${p.wins}`).join(" · ") : `${s.players.length} שחקנים, ${s.n} שאלות`;
-  fit(strip, [500, "Rubik"], 30, 1000); g.fillText(strip, W / 2, HH - 25);
+  g.fillStyle = INK; g.fillRect(0, HH - 70, W, 70);
+  g.fillStyle = SOFT; const strip = s.past?.length > 1 ? "ניצחונות: " + s.players.filter((p) => p.wins).sort((a, b) => b.wins - a.wins).slice(0, 5).map((p) => `${p.name} ${p.wins}`).join(" · ") : `${s.players.length} שחקנים, ${s.n} שאלות`;
+  fit(strip, [400, "Plex"], 30, 1000); g.fillText(strip, W / 2, HH - 25);
   return new Promise((z, x) => c.toBlob((b) => (b ? z(b) : x()), "image/jpeg", 0.9));
 }
 
@@ -742,6 +748,7 @@ setInterval(() => {
   const left = Math.max(0, s.deadline - Date.now() - R.off);
   const c = $("#clock"), b = $("#bar");
   if (c) { c.textContent = Math.ceil(left / 1000); c.className = left < 5000 ? "hot" : ""; }
+  if (b) b.className = left < 5000 ? "hot" : "";
   if (b) b.style.transform = `scaleX(${Math.min(1, left / s.total)})`;
 }, 200);
 
