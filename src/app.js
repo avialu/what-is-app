@@ -125,8 +125,7 @@ function setup(again) {
         <label><span id="cvl"></span>, אחת בכל שורה<textarea id="cv" rows="3" placeholder="מי הכי יבכה בחתונה?"></textarea></label>
         <button class="link" id="peek">לראות את השאלות מראש (ספוילר למי שמשחק)</button></details>
       <div id="peekbox"></div></div>
-    <button class="big" id="go" hidden>${again ? "פותחים משחק נוסף" : "פותחים חדר"}</button>
-    <div id="prog" role="status"></div></section>`;
+    <footer class="boss" id="start" hidden><div id="prog" role="status"></div><button class="big" id="go">${again ? "פותחים משחק נוסף" : "פותחים חדר"}</button></footer></section>`;
   $("#f").onchange = async (e) => {
     const l = [...e.target.files];
     if (!l.length) return;
@@ -182,23 +181,35 @@ function modeText() {
   $("#cvl").textContent = `שאלות שלכם ל״${cat("vote", H.mode)[2]}״`;
   $("#gbl").textContent = H.bg ? "החלפת התמונה" : duo ? "בחירת תמונה שלכם" : "בחירת תמונת הקבוצה";
 }
-function open2() { $("#c0").hidden = $("#c2").hidden = $("#c3").hidden = $("#go").hidden = false; people(); dirty(); $("#c0").scrollIntoView({ behavior: "smooth" }); }
+function open2() { $("#c0").hidden = $("#c2").hidden = $("#c3").hidden = $("#start").hidden = false; people(); dirty(); $("#c0").scrollIntoView({ behavior: "smooth" }); }
 function seg(k) { const d = () => $$(`#${k} button`).forEach((b) => b.setAttribute("aria-pressed", +b.dataset.v === H[k])); $(`#${k}`).onclick = (e) => { const b = e.target.closest("button"); if (b) { H[k] = +b.dataset.v; d(); if (k === "n") chosen(); } }; d(); }
 function people() {
   $("#ppl").innerHTML = H.people.map((p, i) => `<div class="person"><input type="checkbox" data-i="${i}" ${p.on ? "checked" : ""} aria-label="משתתף"><input type="text" data-i="${i}" maxlength="30" value="${esc(p.name)}" placeholder="${esc(p.id || "שם")}" aria-label="שם"><small>${p.n ? fmt(p.n) : ""}</small></div>`).join("");
   $("#ppl").onchange = (e) => { const p = H.people[e.target.dataset.i]; if (e.target.type === "checkbox") p.on = e.target.checked; else { p.name = e.target.value.trim(); if (p.name) p.on = true; people(); } dirty(); };
 }
 const memberNames = () => [...new Set(H.people.filter((p) => p.on && p.name).map((p) => p.name))].slice(0, 40);
+// Building the questions of a long chat takes a moment. When it does, the tap shows at once and the work waits until the tapping stops.
+let later = 0, cost = 0;
 function rebuild() {
+  const t0 = performance.now();
   const map = new Map(H.people.filter((p) => p.id).map((p) => [p.id, p.name || p.id]));
   const msgs = H.chat.msgs.map((m) => ({ ...m, from: map.get(m.from) || m.from }));
   const ms = memberNames();
   H.pools = buildPools(msgs, ms, { mode: H.mode, skip: played.all, files: H.chat.files, clean: H.clean, banned: H.banned.split(/[,\n]/).map((s) => s.trim()).filter((s) => s.length > 1), customVotes: H.votes.split("\n").map((s) => s.trim()).filter(Boolean) });
   H.list = null;
+  cost = performance.now() - t0;
 }
 function dirty() {
   autoMode();
   modeText();
+  clearTimeout(later);
+  if (cost < 80) return refresh();
+  later = setTimeout(refresh, 400);
+  $("#few").textContent = "מעדכן את השאלות…";
+}
+function refresh() {
+  clearTimeout(later); later = 0;
+  if (!$("#cats")) return; // left the setup screen in the meantime
   rebuild();
   const tile = ([k, ic, t, d]) => {
     const c = H.pools[k].length;
@@ -222,6 +233,7 @@ function chosen() {
   H.list = null; $("#peekbox").innerHTML = "";
   $$("#cats [data-k]").forEach((b) => b.setAttribute("aria-pressed", !b.disabled && H.cats.has(b.dataset.k)));
   $$("#cats [data-all]").forEach((b) => { const l = ready(b.dataset.all === "true"); b.hidden = !l.length; b.textContent = l.every((k) => H.cats.has(k)) ? "לכבות הכול" : "להדליק הכול"; });
+  if (later) return; // the count comes with the new questions
   const n = choose().length, more = ready(true).some((k) => !H.cats.has(k));
   $("#few").textContent = n >= H.n ? "" : !n ? "לא נבחרו משחקונים" : `יש חומר ל־${n} שאלות, אז המשחק יהיה קצר יותר.${more ? " אפשר להדליק גם משחקונים בלי קשר לצ׳אט" : ""}`;
 }
@@ -231,7 +243,7 @@ function picked() {
   for (const [k] of cats(H.mode)) { const l = H.cats.has(k) ? H.pools[k] : H.pools[k].filter((q) => q.own); if (l.length) p[k] = l; }
   return p;
 }
-function choose() { if (!H.list) { const p = picked(); H.list = mix(p, Object.keys(p), H.n, memberNames().length); } return H.list; }
+function choose() { if (later) refresh(); if (!H.list) { const p = picked(); H.list = mix(p, Object.keys(p), H.n, memberNames().length); } return H.list; }
 // a few extra questions without pictures: the server uses them in place of ones that don't fit whoever is really in the room
 function spares() {
   const used = new Set(H.list.flatMap((q) => [...(q.u || []), ...(q.v || [])])), asked = new Set(H.list.flatMap((q) => q.u || [])), p = {};
@@ -453,8 +465,9 @@ function lobby(s, boss) {
     <h3>בפנים: ${s.players.length}</h3>
     <div class="chips">${s.players.map((p) => `<span class="${p.on ? "" : "off"}">${face(s, p.key)}${esc(p.name)}${p.id === s.hostId ? " 👑" : ""}${cups(p)}${s.me === s.hostId && p.id !== s.me ? ` <button data-kick="${p.id}" aria-label="הוצאת ${esc(p.name)}">✕</button>` : ""}</span>`).join("")}</div>
     <label class="file mine"><input type="file" id="mf" accept="image/*"><span>${s.faces?.[s.players.find((p) => p.id === s.me).key] ? "החלפת תמונת הפרופיל שלי" : "הוספת תמונת פרופיל או סלפי"}</span></label>
-    ${boss ? `<button class="big" data-a="next">מתחילים</button>` : `<p class="wait">מחכים למארח שיתחיל</p>`}
-    <button class="link" id="${s.me === s.hostId ? "wipe" : "home"}">${s.me === s.hostId ? "לבטל את המשחק ולמחוק את החדר" : "יציאה מהחדר"}</button></section>`;
+    ${boss ? "" : `<p class="wait">מחכים למארח שיתחיל</p>`}
+    <button class="link" id="${s.me === s.hostId ? "wipe" : "home"}">${s.me === s.hostId ? "לבטל את המשחק ולמחוק את החדר" : "יציאה מהחדר"}</button>
+    ${boss ? `<footer class="boss"><button class="big" data-a="next">מתחילים</button></footer>` : ""}</section>`;
   if ($("#home")) $("#home").onclick = () => { if (send({ t: "leave" })) store.set(s.code, {}); leave(); };
   wipe();
   $("#mf").onchange = async (e) => {
