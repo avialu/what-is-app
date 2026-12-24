@@ -3,6 +3,13 @@ import html from "./index.html";
 import icon180 from "./icons/icon-180.png";
 import icon192 from "./icons/icon-192.png";
 import icon512 from "./icons/icon-512.png";
+import karantinaHebrew from "./fonts/karantina-hebrew.woff2";
+import karantinaLatin from "./fonts/karantina-latin.woff2";
+import rubikHebrew from "./fonts/rubik-hebrew.woff2";
+import rubikLatin from "./fonts/rubik-latin.woff2";
+import rubikLatinExt from "./fonts/rubik-latin-ext.woff2";
+import rubikCyrillic from "./fonts/rubik-cyrillic.woff2";
+import rubikArabic from "./fonts/rubik-arabic.woff2";
 
 // Home-screen app: name, colors and icons
 const ICONS = { "icon-180.png": icon180, "icon-192.png": icon192, "icon-512.png": icon512 };
@@ -11,6 +18,10 @@ const MANIFEST = JSON.stringify({
   start_url: "/", scope: "/", display: "standalone", background_color: "#0d3b36", theme_color: "#0d3b36",
   icons: [192, 512].map((n) => ({ src: `/icons/icon-${n}.png`, sizes: `${n}x${n}`, type: "image/png", purpose: "any maskable" })),
 });
+const FONTS = {
+  "karantina-hebrew.woff2": karantinaHebrew, "karantina-latin.woff2": karantinaLatin, "rubik-hebrew.woff2": rubikHebrew, "rubik-latin.woff2": rubikLatin,
+  "rubik-latin-ext.woff2": rubikLatinExt, "rubik-cyrillic.woff2": rubikCyrillic, "rubik-arabic.woff2": rubikArabic,
+};
 
 const ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const rnd = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => ABC[b % ABC.length]).join("");
@@ -54,6 +65,7 @@ export default {
     if (p[0] === "robots.txt") return new Response("User-agent: WhatsApp\nUser-agent: facebookexternalhit\nAllow: /\n\nUser-agent: *\nDisallow: /\n");
     if (p[0] === "manifest.webmanifest" && p.length === 1) return new Response(MANIFEST, { headers: { "content-type": "application/manifest+json", "cache-control": "public, max-age=3600" } });
     if (p[0] === "icons" && p.length === 2 && ICONS[p[1]]) return new Response(ICONS[p[1]], { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
+    if (p[0] === "fonts" && p.length === 2 && Object.hasOwn(FONTS, p[1])) return new Response(FONTS[p[1]], { headers: { "content-type": "font/woff2", "cache-control": "public, max-age=31536000, immutable" } });
     if (p.length && p[0] !== "r") return new Response("not found", { status: 404 });
     let page = html;
     if (p[0] === "r" && /^[A-Z2-9]{6}$/i.test(p[1] || "")) { // the invitation in WhatsApp shows the game's name, the room's name and its picture
@@ -65,7 +77,7 @@ export default {
       headers: {
         "content-type": "text/html; charset=utf-8", "cache-control": "no-cache", "x-robots-tag": "noindex",
         "referrer-policy": "no-referrer", "x-content-type-options": "nosniff",
-        "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; manifest-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
       },
     });
   },
