@@ -93,25 +93,28 @@ Decisions:
 
 Not checked: a real phone and a real screen reader.
 
-# Third round: a new look
+# Third round: a look that answers back
 
-Avia asked for an interface that looks innovative and technological. It replaces the dark green, yellow and Karantina. The rules, the texts and the order of the screens stay as they were.
+Avia first asked for an interface that looks innovative and technological, and a dark one made of points of light was built. Avia then saw nine options (three designs, three kinds of movement) on a page that can be played with, and chose gel shapes with springy movement. The aim, in Avia's words: not a look that is technological, but cool things that happen when you press, percentages that move, numbers that go up, and an app that is very intuitive. So the dark look was dropped before it went live. The rules, the texts and the order of the screens stay as they were.
 
-**The idea:** the game reads a chat and turns it into something else, so everything is made of points of light, like a display that is reading. On the home screen a beam passes over a message bubble and turns lines of chat into a game.
-
-| Part | What it is now |
+| Moment | What happens |
 |---|---|
-| Colours, each with one job | Blue: buttons and your own choice. Ice: what is live, such as the time. Green: right. Red: urgent. All on a near-black blue |
-| Letters | Handjet, a font built from squares, for the name of the game, the clock, the scores and the line that says how you did. IBM Plex Sans Hebrew for everything that is read. Rubik only for names and messages in other alphabets |
-| Icons | 14 drawn icons instead of emoji, one for each category, and a crown and a cup (`src/dots.js`). They look the same on every phone |
-| Time and results | The clock is large, with a bar of 30 lights that turns red in the last five seconds. The results are bars of lights |
-| The chat behind the answer | Dark, with the message in question lit up |
-| Podium picture, home-screen icon | Redrawn in the same look |
-| Movement | A new screen arrives in under a second: the message opens, the answers slide in, the bars fill. Nothing moves for someone who asked their phone for less motion, or on a redraw of the same screen |
+| Any press | The button squashes under the finger and springs back. The eyes on the message look at what was pressed |
+| A new screen | Its colour spreads from where the finger was, and its parts pop in one after the other |
+| Time | The screen is full of colour and it drains. The clock beats in the last five seconds |
+| Waiting for the others | One drop for each player, filled when they have answered. It doesn't say who |
+| The answer | Bars and percentages rise together, a short hold, the right answer jumps, the points count up, then the piece of the chat |
+| Room | A new player pops in |
+| End | Third place, second, a breath, and first. The list below waits, so it doesn't give the winner away |
 
 Decisions:
-- The room code is set in Plex, in six separate cells, and not in Handjet, where 5 and S are too close to read aloud.
-- Questions and names are in Plex too. Handjet is only for short, large text.
+- The results of a group show the share of the players who answered, in percent, instead of a count. A game for two still shows faces.
+- Each colour has one job. White is for pressing, ink is you, aqua is right. Questions are yellow, lilac or coral, never aqua.
+- Four or more short names stand two in a row, so all the answers fit on a small screen.
+- The host can press "next" at any moment, also in the middle of the movement.
+- GSAP is built into the page: about 28 KB more to download, once, and no other site is contacted. It is free to use under its own license.
+- One font for everything, Fredoka, and Rubik only for names and messages in other alphabets.
+- Nothing moves for someone who asked their phone for less motion, or when the same screen is redrawn.
 - Someone who already added the game to the home screen may keep the old icon until they add it again.
 
-Checked: `npm test`, `flow`, `again`, `couple`, `long`, `guard`, `limits`, `load`, every screen at 320, 390 and 1280 px as host and as player, and a room with a bright background photo. `screens.mjs` now waits for the movement to end before it measures. Not checked: a real phone and a real screen reader.
+Checked: `npm test`, `flow`, `again`, `couple`, `long`, `guard`, `limits`, `load`, every screen at 320, 390 and 1280 px as host and as player, a film of a whole game looked at frame by frame, and a room with a dark background photo. With the processor slowed four times the frames stay at 16 ms, with single ones of up to 116 ms when an answer or the podium first appears, and the first paint of the home screen is at about 0.3 seconds. `screens.mjs` now waits for the movement to end before it measures. Not checked: a real phone and a real screen reader.
