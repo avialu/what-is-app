@@ -4,12 +4,8 @@ import questions from "./questions.txt";
 import icon180 from "./icons/icon-180.png";
 import icon192 from "./icons/icon-192.png";
 import icon512 from "./icons/icon-512.png";
-import handjetHebrew from "./fonts/handjet-hebrew.woff2";
-import handjetLatin from "./fonts/handjet-latin.woff2";
-import plexHebrew400 from "./fonts/plex-hebrew-400.woff2";
-import plexLatin400 from "./fonts/plex-latin-400.woff2";
-import plexHebrew600 from "./fonts/plex-hebrew-600.woff2";
-import plexLatin600 from "./fonts/plex-latin-600.woff2";
+import fredokaHebrew from "./fonts/fredoka-hebrew.woff2";
+import fredokaLatin from "./fonts/fredoka-latin.woff2";
 import rubikLatinExt from "./fonts/rubik-latin-ext.woff2";
 import rubikCyrillic from "./fonts/rubik-cyrillic.woff2";
 import rubikArabic from "./fonts/rubik-arabic.woff2";
@@ -18,12 +14,11 @@ import rubikArabic from "./fonts/rubik-arabic.woff2";
 const ICONS = { "icon-180.png": icon180, "icon-192.png": icon192, "icon-512.png": icon512 };
 const MANIFEST = JSON.stringify({
   id: "/", name: "What is app?", short_name: "What is app?", lang: "he", dir: "rtl",
-  start_url: "/", scope: "/", display: "standalone", background_color: "#080a1a", theme_color: "#080a1a",
+  start_url: "/", scope: "/", display: "standalone", background_color: "#ff6a55", theme_color: "#ff6a55",
   icons: [192, 512].map((n) => ({ src: `/icons/icon-${n}.png`, sizes: `${n}x${n}`, type: "image/png", purpose: "any maskable" })),
 });
 const FONTS = {
-  "handjet-hebrew.woff2": handjetHebrew, "handjet-latin.woff2": handjetLatin, "plex-hebrew-400.woff2": plexHebrew400, "plex-latin-400.woff2": plexLatin400,
-  "plex-hebrew-600.woff2": plexHebrew600, "plex-latin-600.woff2": plexLatin600,
+  "fredoka-hebrew.woff2": fredokaHebrew, "fredoka-latin.woff2": fredokaLatin,
   "rubik-latin-ext.woff2": rubikLatinExt, "rubik-cyrillic.woff2": rubikCyrillic, "rubik-arabic.woff2": rubikArabic,
 };
 

@@ -56,16 +56,16 @@ document.addEventListener("error", (e) => { const t = e.target; if (t.tagName !=
 
 // ---------- home ----------
 function home() {
-  bg(); R.edit = false; H.again = null;
-  app.innerHTML = `<section class="home"><canvas id="hero" aria-hidden="true"></canvas>
+  bg(); R.edit = false; H.again = null; field(CORAL);
+  app.innerHTML = `<section class="home"><div class="blobs" aria-hidden="true"><div>${EYES}</div><div>${EYES}</div><div>${EYES}</div></div>
     <h1 dir="ltr">What is app?</h1>
     <p class="lead">צ׳אט הוואטסאפ שלכם הופך למשחק, לקבוצה או לשניים. אחד פותח, כולם משחקים מהטלפון.</p>
     <button class="big" id="new">פותחים משחק</button>
     <form id="jf" class="joinrow"><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" dir="ltr" placeholder="קוד חדר" aria-label="קוד חדר"><button>כניסה</button></form>
   </section>`;
-  hero($("#hero"));
   $("#new").onclick = () => setup();
   $("#jf").onsubmit = (e) => { e.preventDefault(); const c = $("#code").value.trim().toUpperCase(); if (c.length === 6) go(c); else toast("בקוד יש 6 תווים"); };
+  arrives(app);
 }
 
 // ---------- host setup ----------
@@ -108,6 +108,7 @@ const keep = {
 function setup(again) {
   H.again = again || null; H.list = null; H.prog = "";
   if (!again) bg(H.bg?.url);
+  field(LILAC);
   app.innerHTML = `<section class="setup">
     <h2>${again ? "משחק נוסף" : "משחק חדש"}</h2>${again ? `<p class="lead">כל השחקנים נשארים בחדר. השאלות מתחלפות והניקוד מתאפס.</p>` : ""}<button class="link back" id="back">${again ? "חזרה לתוצאות" : "חזרה למסך הראשי"}</button>
     <div class="card" id="c1"><h3>1. הצ׳אט</h3>
@@ -143,6 +144,7 @@ function setup(again) {
       H.people = H.people.map((p) => known.get(p.id) ? { ...p, name: known.get(p.id).name, on: known.get(p.id).on } : p); // the same chat again: names already fixed stay
       const ph = r.msgs.filter((m) => m.kind === "photo" && m.file && r.files.has(m.file.toLowerCase())).length;
       $("#fl").textContent = `${fmt(r.msgs.length)} הודעות${ph ? `, ${fmt(ph)} תמונות` : ", בלי תמונות"}`;
+      play((t) => roll(t, $("#fl"), 0, 0.9));
       if (first || !H.cats.size) H.cats = new Set(catsOf(false));
       open2();
     } catch (err) {
@@ -161,7 +163,7 @@ function setup(again) {
   $("#peek").onclick = peek;
   $("#go").onclick = create;
   $("#back").onclick = () => { if (H.busy) return toast("החדר כבר נפתח, עוד רגע"); if (!again) return home(); R.edit = false; H.again = null; R.key = ""; draw(); };
-  arrive();
+  arrive(); arrives(app);
   $("#ban").value = H.banned; $("#cv").value = H.votes;
   if (H.chat) { $("#fl").textContent = H.chat.msgs.length ? `${fmt(H.chat.msgs.length)} הודעות. בחירת קובץ אחר` : "בחירת הקובץ"; open2(); }
 }
@@ -382,14 +384,15 @@ async function create() {
 }
 
 // ---------- room ----------
-const R = { edit: false, code: null, ws: null, s: null, key: "", off: 0, pend: null, tries: 0, info: null };
+const R = { edit: false, fresh: false, here: null, code: null, ws: null, s: null, key: "", off: 0, pend: null, tries: 0, info: null };
 async function go(code) {
   code = code.toUpperCase();
   history.replaceState(null, "", "/r/" + code);
   R.code = code; R.s = null; R.key = "";
   const visit = (R.visit = {}), left = () => R.visit !== visit; // went back to the home screen in the meantime
-  app.innerHTML = `<section class="join"><p class="wait" id="in" role="status">נכנסים…</p><button class="link" id="home">חזרה למסך הראשי</button></section>`;
+  app.innerHTML = `<section class="join"><div class="busy">${EYES}</div><p class="wait" id="in" role="status">נכנסים…</p><button class="link" id="home">חזרה למסך הראשי</button></section>`;
   $("#home").onclick = leave;
+  field(AQUA);
   for (let t = 0; ; t++) {
     try {
       const r = await fetch(`/api/room/${code}/info`);
@@ -416,7 +419,7 @@ function leave() {
 // Forgets the room, so that nothing reconnects to it later from another screen.
 function exit() {
   const ws = R.ws;
-  R.stop = true; R.ws = R.s = R.code = R.pend = R.visit = null; R.key = "";
+  R.stop = true; R.here = R.ws = R.s = R.code = R.pend = R.visit = null; R.key = "";
   if (ws) { ws.onclose = ws.onmessage = null; ws.close(); }
   net(true); R.lock?.release?.().catch(() => {}); R.lock = null;
   history.replaceState(null, "", "/");
@@ -427,7 +430,7 @@ function joinForm(msg) {
   app.innerHTML = `<section class="join">${crest(R.info)}<h2>${esc(R.info.title)}</h2><p class="lead">מי אתם?</p>
     <div class="chips">${R.info.members.map((m) => `<button data-m="${esc(m)}">${face(R.info, m)}${esc(m)}</button>`).join("")}</div>
     <form id="nf" class="joinrow"><input id="nm" maxlength="20" placeholder="או שם אחר" aria-label="שם"><button>כניסה</button></form><button class="link" id="home">חזרה למסך הראשי</button></section>`;
-  arrive();
+  arrive(); field(AQUA); arrives(app);
   $("#home").onclick = leave;
   if (msg) toast(msg);
   $(".chips").onclick = (e) => { const m = e.target.closest("[data-m]")?.dataset.m; if (m) connect({ name: m, member: m }); };
@@ -477,7 +480,7 @@ async function lock() { try { if (!R.lock || R.lock.released) R.lock = await nav
 // an answer tapped while the connection was down is sent again once it's back
 function resend() { const p = R.pend; if (!p) return; if (R.s.i !== p.i || R.s.phase !== "ask" || R.s.mine != null) R.pend = null; else if (p.ws !== R.ws) { p.ws = R.ws; send({ t: "answer", i: p.i, a: p.a }); } }
 
-const bubble = (t, side = "", cls = "") => `<div class="bub ${side} ${cls}" dir="auto">${esc(t)}</div>`;
+const bubble = (t, side = "", cls = "", eyes = "") => `<div class="bub ${side} ${cls}" dir="auto">${eyes}${esc(t)}</div>`;
 const rank = (s) => [...s.players].sort((a, b) => b.score - a.score);
 const img = (s, n) => `/api/room/${s.code}/img/${n}?k=${s.imgKey}`;
 
@@ -490,10 +493,13 @@ function draw() {
   if (key !== R.key) {
     const fresh = R.key.split("|").slice(0, 2).join() !== key.split("|").slice(0, 2).join();
     const at = fresh ? null : focused();
-    R.key = key; app.classList.toggle("fresh", fresh); // things move into place on a new screen, not on every redraw
+    R.key = key; settled(); field(fieldOf(s));
+    if (!timed(s)) level(1);
+    R.fresh = fresh; // things move into place on a new screen, not on every redraw
     ({ lobby, write, all, ask, reveal, end })[s.phase](s, boss);
     if (at) $(at)?.focus({ preventScroll: true });
     if (fresh) { scrollTo(0, 0); arrive($(".say") || undefined); if (s.phase === "ask" || s.phase === "all" || (s.phase === "write" && s.actor === s.me)) navigator.vibrate?.(40); }
+    if (fresh && s.phase === "reveal") answers(app, s.players.find((p) => p.id === s.me).last); else if (fresh && s.phase !== "end") arrives(app);
   } else if (boss !== R.boss) { // the host dropped or came back: only the controls change, so whoever is typing keeps the keyboard
     $(".boss")?.remove();
     app.insertAdjacentHTML("beforeend", bossBar(s, boss));
@@ -507,9 +513,10 @@ function focused() {
   const e = document.activeElement, [k, v] = Object.entries(e?.dataset || {})[0] || [];
   return !e || !app.contains(e) ? null : e.id ? "#" + e.id : k ? `[data-${k}="${v}"]` : null;
 }
+const timed = (s) => ["ask", "write", "all"].includes(s.phase);
 function top(s) {
   const c = cat(s.q.k, s.mode);
-  return `<header class="top"><span>${s.i + 1}/${s.n}</span><b>${icon(s.q.k)} ${c[1]}</b><span id="clock"></span></header><div class="bar">${s.phase === "reveal" ? "" : `<i id="bar"></i>`}</div>`;
+  return `<header class="top"><span>${s.i + 1}/${s.n}</span><b>${icon(s.q.k)} ${c[1]}</b><span id="clock"></span></header>`;
 }
 function bossBar(s, boss) {
   if (!boss) return "";
@@ -527,12 +534,16 @@ function lobby(s, boss) {
     <div class="codebox"><small>קוד החדר</small><strong dir="ltr">${[...s.code].map((x) => `<span>${x}</span>`).join("")}</strong></div>
     <div class="two"><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(link)}">שליחה בוואטסאפ</a><button class="btn alt" id="cp">העתקת קישור</button></div>
     <p class="catline">${s.n} שאלות</p>
-    <h3>בפנים: ${s.players.length}</h3>
-    <div class="chips">${s.players.map((p) => `<span class="${p.on ? "" : "off"}">${face(s, p.key)}${esc(p.name)}${p.id === s.hostId ? icon("crown", "מארח") : ""}${cups(p)}${s.me === s.hostId && p.id !== s.me ? ` <button data-kick="${p.id}" aria-label="הוצאת ${esc(p.name)}">✕</button>` : ""}</span>`).join("")}</div>
+    <h3 id="inside">בפנים: ${s.players.length}</h3>
+    <div class="chips">${s.players.map((p) => `<span data-p="${p.id}" class="${p.on ? "" : "off"}">${face(s, p.key)}${esc(p.name)}${p.id === s.hostId ? icon("crown", "מארח") : ""}${cups(p)}${s.me === s.hostId && p.id !== s.me ? ` <button data-kick="${p.id}" aria-label="הוצאת ${esc(p.name)}">✕</button>` : ""}</span>`).join("")}</div>
     <label class="file mine"><input type="file" id="mf" accept="image/*"><span>${s.faces?.[s.players.find((p) => p.id === s.me).key] ? "החלפת תמונת הפרופיל שלי" : "הוספת תמונת פרופיל או סלפי"}</span></label>
     ${boss ? "" : `<p class="wait">מחכים למארח שיתחיל</p>`}
     <button class="link" id="${s.me === s.hostId ? "wipe" : "home"}">${s.me === s.hostId ? "לבטל את המשחק ולמחוק את החדר" : "יציאה מהחדר"}</button>
     ${boss ? `<footer class="boss"><button class="big" data-a="next">מתחילים</button></footer>` : ""}</section>`;
+  // whoever just came in jumps in
+  const here = $$(".chips [data-p]"), joined = here.filter((e) => R.here && !R.here.has(e.dataset.p));
+  R.here = new Set(here.map((e) => e.dataset.p));
+  if (!R.fresh && joined.length) play((t) => pop(t, [...joined, $("#inside")]));
   if ($("#home")) $("#home").onclick = () => { if (send({ t: "leave" })) store.set(s.code, {}); leave(); };
   wipe();
   $("#mf").onchange = async (e) => {
@@ -563,7 +574,7 @@ function write(s, boss) {
     $("#sa").onclick = () => send({ t: "act", text: $("#act").value }) || toast("אין חיבור כרגע. מתחבר שוב");
   } else {
     const [h, p] = { act: ["חיקוי בהכנה אצל", "עוד רגע תנחשו את מי מחקים"], fake: ["זיוף בהכנה אצל", "עוד רגע תחפשו את ההודעה המזויפת"], me: ["תשובה סודית אצל", "עוד רגע תנחשו מה נבחר"] }[k];
-    app.innerHTML = `${top(s)}<section class="q"><div class="busy">${icon(k)}</div><h2>${h} ${esc(a?.name)}</h2><p class="lead">${p}</p></section>${bossBar(s, boss)}`;
+    app.innerHTML = `${top(s)}<section class="q"><div class="busy">${EYES}</div><h2>${h} ${esc(a?.name)}</h2><p class="lead">${p}</p></section>${bossBar(s, boss)}`;
   }
   wire(s);
 }
@@ -579,9 +590,9 @@ function all(s, boss) {
 function prompt_(s) {
   const q = s.q;
   let b = "";
-  if (q.k === "act") b = s.actText ? bubble(s.actText) : `<p class="lead">החיקוי בקול, עכשיו!</p>`;
-  else if (q.k === "pair") b = bubble(q.b[0], "", "dim") + bubble(q.b[1], "me");
-  else if (q.b && !(s.phase === "reveal" && s.result.c && (q.k === "quote" || q.k === "photo"))) b = q.b.map((t) => bubble(t, "", q.q.startsWith("מי כתב הכי הרבה") ? "huge" : "")).join("");
+  if (q.k === "act") b = s.actText ? bubble(s.actText, "", "", EYES) : `<p class="lead">החיקוי בקול, עכשיו!</p>`;
+  else if (q.k === "pair") b = bubble(q.b[0], "", "dim", EYES) + bubble(q.b[1], "me");
+  else if (q.b && !(s.phase === "reveal" && s.result.c && (q.k === "quote" || q.k === "photo"))) b = q.b.map((t, i) => bubble(t, "", q.q.startsWith("מי כתב הכי הרבה") ? "huge" : "", i ? "" : EYES)).join("");
   if (q.img != null) b = `<div class="photo"><img id="ph" class="${s.phase === "ask" ? "wait" : ""}" src="${img(s, q.img)}" alt="תמונה מהקבוצה"></div>` + b;
   if (q.k === "imp" && s.word) b = `<p class="lead">המילה שלכם: <b>${esc(s.word)}</b></p>`;
   if (q.k === "me") return `<p class="lead">התשובה הסודית של ${esc(s.players.find((p) => p.id === s.actor)?.name)}</p><h2>${esc(q.q)}</h2>`;
@@ -593,9 +604,9 @@ const who = (s) => s.q.k === "imp" || s.q.k !== "pair" && s.q.k !== "same" && !L
 function ask(s, boss) {
   const actor = s.actor === s.me;
   const pics = s.q.oi;
-  const n = s.opts.length;
+  const n = s.opts.length, short = n > 3 && s.opts.every((o) => o.length < 9) && !s.subs;
   app.innerHTML = `${top(s)}<section class="q">${prompt_(s)}
-    ${actor ? `<p class="lead">${isDuo(s.mode) ? "עכשיו הצד השני מנחש" : "עכשיו כולם מנחשים"}. ${s.q.k === "fake" ? "כל מי שלא מזהה את הזיוף" : "כל ניחוש נכון"} שווה לכם 250 נקודות</p>` : `<div class="opts ${pics ? "pics" : n > 6 && !LONG.has(s.q.k) ? "many" : ""} ${who(s) ? "who" : ""} ${LONG.has(s.q.k) ? "long" : ""}">${s.opts.map((o, i) => `<button data-o="${i}">${pics ? `<img src="${img(s, pics[i])}" alt="תמונה ${i + 1}">` : (who(s) ? face(s, keyOf(s, o, i)) : "") + `<span dir="auto">${esc(o)}${s.subs?.[i] ? `<small>${esc(s.subs[i])}</small>` : ""}</span>`}</button>`).join("")}</div>`}
+    ${actor ? `<p class="lead">${isDuo(s.mode) ? "עכשיו הצד השני מנחש" : "עכשיו כולם מנחשים"}. ${s.q.k === "fake" ? "כל מי שלא מזהה את הזיוף" : "כל ניחוש נכון"} שווה לכם 250 נקודות</p>` : `<div class="opts ${pics ? "pics" : (n > 6 || short) && !LONG.has(s.q.k) ? "many" : ""} ${who(s) ? "who" : ""} ${LONG.has(s.q.k) ? "long" : ""}">${s.opts.map((o, i) => `<button data-o="${i}">${pics ? `<img src="${img(s, pics[i])}" alt="תמונה ${i + 1}">` : (who(s) ? face(s, keyOf(s, o, i)) : "") + `<span dir="auto">${esc(o)}${s.subs?.[i] ? `<small>${esc(s.subs[i])}</small>` : ""}</span>`}</button>`).join("")}</div>`}
     <p class="count" id="cnt"></p></section>${bossBar(s, boss)}`;
   const o = $(".opts");
   if (o) o.onclick = (e) => {
@@ -605,6 +616,7 @@ function ask(s, boss) {
     R.pend = { i: s.i, a: +b.dataset.o, ws: R.ws };
     if (!send({ t: "answer", i: s.i, a: R.pend.a })) R.pend.ws = null;
     patch(R.s);
+    const o = b.getBoundingClientRect(); look(o.left + o.width / 2, o.top + o.height / 2);
   };
   wire(s);
 }
@@ -613,14 +625,19 @@ function patch(s) {
   $$(".opts button").forEach((b) => { b.disabled = mine != null; b.classList.toggle("sel", +b.dataset.o === mine); b.classList.toggle("own", +b.dataset.o === s.own); });
   const p = s.players.filter((x) => x.on && x.id !== s.actor);
   const c = $("#cnt");
-  if (c) c.textContent = `${s.phase === "all" ? "כתבו" : "ענו"} ${p.filter((x) => x.done).length} מתוך ${p.length}`;
+  if (!c) return;
+  // a drop for each player, filled when they are done. It doesn't say who
+  const done = p.filter((x) => x.done).length;
+  if ($$("i", c).length !== p.length) c.innerHTML = `<span></span><span class="drops" aria-hidden="true">${"<i></i>".repeat(p.length)}</span>`;
+  c.firstChild.textContent = `${s.phase === "all" ? "כתבו" : "ענו"} ${done} מתוך ${p.length}`;
+  $$("i", c).forEach((e, i) => e.classList.toggle("on", i < done));
 }
 // the numbers behind the answer
 function stats(s) {
   const t = s.result.st;
   if (!t) return "";
   const max = Math.max(1, ...t.l.map((x) => x[1]));
-  return `<div class="stats"><h3>${esc(t.u)}</h3>${t.l.map(([n, v]) => `<div><span>${esc(n)}</span><i><em style="width:${(v / max) * 100}%"></em></i><b>${fmt(v)}${t.t ? ` <small>${v && v * 200 < t.t ? "פחות מ־1" : Math.round((v / t.t) * 100)}%</small>` : ""}</b></div>`).join("")}${t.t ? `<p>${fmt(t.t)} בסך הכול</p>` : ""}</div>`;
+  return `<div class="stats"><h3>${esc(t.u)}</h3>${t.l.map(([n, v]) => `<div><span>${esc(n)}</span><i><em style="width:${(v / max) * 100}%"></em></i><b><span class="pct">${fmt(v)}</span>${t.t ? ` <small class="pct">${v && v * 200 < t.t ? "פחות מ־1" : Math.round((v / t.t) * 100)}%</small>` : ""}</b></div>`).join("")}${t.t ? `<p>${fmt(t.t)} בסך הכול</p>` : ""}</div>`;
 }
 // the messages behind the answer, as they were in the chat
 function chat(s) {
@@ -658,13 +675,13 @@ function verdict(s) {
 }
 function reveal(s, boss) {
   const r = s.result, me = s.players.find((p) => p.id === s.me), pics = s.q.oi;
-  const max = Math.max(1, ...r.counts), votes = r.counts.reduce((a, b) => a + b, 0), fooled = votes - (r.counts[r.right[0]] || 0);
-  const actor = s.players.find((p) => p.id === s.actor);
+  const votes = r.counts.reduce((a, b) => a + b, 0), fooled = votes - (r.counts[r.right[0]] || 0);
+  const actor = s.players.find((p) => p.id === s.actor), share = (i) => Math.round((r.counts[i] / (votes || 1)) * 100); // out of everyone who answered
   const cap = s.q.k === "cap", same = s.q.k === "same", vote = cap || same || s.q.k === "vote", duo = isDuo(s.mode);
   // for two, a face next to the answer each one chose, instead of a count
   const picked = (i) => { const l = s.players.filter((p) => r.picks?.[p.id] === i); return l.length ? `<b class="by" aria-label="${esc(l.map((p) => p.name).join(", "))}">${l.map((p) => face(s, p.key)).join("")}</b>` : ""; };
   const list = s.opts.map((o, i) => ({ o, i })).filter((x) => !(same || s.q.k === "vote") || r.counts[x.i]).sort((a, b) => (vote ? r.counts[b.i] - r.counts[a.i] : 0));
-  const list_ = `<div class="res ${r.c ? "slim" : ""} ${pics ? "pics" : ""}">${list.map(({ o, i }) => `<div class="${r.right.includes(i) ? "right" : ""} ${i === s.mine ? "mine" : ""}">${pics ? `<img src="${img(s, pics[i])}" alt="תמונה ${i + 1}${r.right.includes(i) ? ", התשובה הנכונה" : ""}${i === s.mine ? ", הבחירה שלכם" : ""}">` : `${duo ? "" : `<em style="width:${(r.counts[i] / max) * 100}%"></em>`}${!vote && r.right.includes(i) ? `<i class="ok" role="img" aria-label="התשובה הנכונה">✓</i>` : ""}${who(s) ? face(s, keyOf(s, o, i)) : ""}<span dir="auto">${esc(o)}${s.subs?.[i] ? `<small>${esc(s.subs[i])}</small>` : ""}</span>`}${duo ? picked(i) : `<b>${r.counts[i]}</b>`}</div>`).join("")}</div>`, fact = `${actor && s.q.k !== "me" ? `<p class="fact">${s.q.k === "fake" ? `הזיוף של ${esc(actor.name)} עבד על ${fooled} מתוך ${votes}` : `${esc(actor.name)} בתפקיד ${esc(s.opts[r.right[0]])}. זיהו ${votes - fooled} מתוך ${votes}`}</p>` : r.fact ? `<p class="fact">${esc(r.fact)}</p>` : ""}`;
+  const list_ = `<div class="res ${r.c ? "slim" : ""} ${pics ? "pics" : ""}">${list.map(({ o, i }) => `<div class="${r.right.includes(i) ? "right" : ""} ${i === s.mine ? "mine" : ""}">${pics ? `<img src="${img(s, pics[i])}" alt="תמונה ${i + 1}${r.right.includes(i) ? ", התשובה הנכונה" : ""}${i === s.mine ? ", הבחירה שלכם" : ""}">` : `${duo ? "" : `<em style="width:${share(i)}%"></em>`}${!vote && r.right.includes(i) ? `<i class="ok" role="img" aria-label="התשובה הנכונה">✓</i>` : ""}${who(s) ? face(s, keyOf(s, o, i)) : ""}<span dir="auto">${esc(o)}${s.subs?.[i] ? `<small>${esc(s.subs[i])}</small>` : ""}</span>`}${duo ? picked(i) : `<b class="pct">${share(i)}%</b>`}</div>`).join("")}</div>`, fact = `${actor && s.q.k !== "me" ? `<p class="fact">${s.q.k === "fake" ? `הזיוף של ${esc(actor.name)} עבד על ${fooled} מתוך ${votes}` : `${esc(actor.name)} בתפקיד ${esc(s.opts[r.right[0]])}. זיהו ${votes - fooled} מתוך ${votes}`}</p>` : r.fact ? `<p class="fact">${esc(r.fact)}</p>` : ""}`;
   app.innerHTML = `${top(s)}<section class="q ${r.c ? "seen" : ""}">${prompt_(s)}<p class="say ${me.last ? "good" : ""}">${verdict(s)}</p>
     ${list_ + fact + chat(s)}${stats(s)}
     ${boss ? "" : `<p class="wait">המארח ימשיך לשאלה הבאה</p>`}</section>${bossBar(s, boss)}`;
@@ -672,16 +689,18 @@ function reveal(s, boss) {
 }
 function end(s) {
   const r = rank(s);
-  app.innerHTML = `<section class="end"><img id="pod" hidden alt="הפודיום: ${esc(r.slice(0, 3).map((p) => p.name).join(", "))}">
+  app.innerHTML = `<section class="end"><div class="podium"><img id="pod" hidden alt="הפודיום: ${esc(r.slice(0, 3).map((p) => p.name).join(", "))}"></div>
     <button class="big" id="share" disabled>שליחת הפודיום בוואטסאפ</button><button class="link" id="save" hidden>שמירת התמונה</button>
     <ol class="rank full">${r.map((p) => `<li class="${p.id === s.me ? "me" : ""}">${face(s, p.key)}<span>${esc(p.name)}${cups(p)}</span><b>${fmt(p.score)}</b></li>`).join("")}</ol>
     ${s.past?.length > 1 ? `<h3>מי ניצח עד עכשיו</h3><ol class="rank">${s.past.map((l, i) => `<li><small>משחק ${s.game + 2 - s.past.length + i}</small><span>${esc(won(l))}</span></li>`).join("")}</ol>` : ""}
     ${s.me === s.hostId ? `<button class="big" id="go" ${H.busy ? "disabled" : ""}>משחק נוסף, אותם שחקנים</button><div id="prog" role="status">${esc(H.prog)}</div>${H.lost && H.room === s.code ? `<p class="note">הדף נטען מחדש, אז המשחק הבא יהיה בלי תמונות. כדי להחזיר אותן בוחרים שוב את הקובץ ב״שינוי קטגוריות״.</p>` : ""}<button class="btn alt" id="edit">שינוי קטגוריות והגדרות</button><button class="link" id="wipe">לסגור את החדר ולמחוק הכול</button>` : `<p class="wait">הישארו כאן. אם המארח יפתח משחק נוסף, תיכנסו אליו אוטומטית</p>`}<button class="link" id="home">חזרה למסך הראשי</button></section>`;
   $("#home").onclick = () => { const open = !R.stop; leave(); if (open && !R.code) toast(`אפשר לחזור לתוצאות עם הקוד ${s.code}`); };
-  podium(s, r).then((b) => {
-    if (!$("#pod")) return;
+  const box = $(".podium"), fresh = R.fresh && !calmly.matches;
+  Promise.all([podium(s, r), fresh && podium(s, r, true)]).then(async ([b, empty]) => {
+    if (!box.isConnected) return;
     const url = URL.createObjectURL(b), file = new File([b], "podium.jpg", { type: "image/jpeg" });
     $("#pod").src = url; $("#pod").hidden = false;
+    if (fresh) rises(box, url, URL.createObjectURL(empty), Math.min(3, r.length));
     const save = () => { const a = document.createElement("a"); a.href = url; a.download = "podium.jpg"; a.click(); };
     const can = navigator.canShare?.({ files: [file] });
     $("#share").disabled = false;
@@ -702,54 +721,51 @@ function end(s) {
 const wipe = () => { const b = $("#wipe"); if (b) b.onclick = () => sure(b, "בטוח? לחיצה נוספת מוחקת את החדר לכולם") && (send({ t: "wipe" }) || toast("אין חיבור כרגע. מתחבר שוב")); };
 // ---------- podium picture ----------
 const pic1 = (u) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = u; });
-async function podium(s, r) {
+// bare: only the ground and the titles, for the moment before the players rise
+async function podium(s, r, bare) {
   const W = 1080, HH = 1350, c = document.createElement("canvas"), g = c.getContext("2d");
   c.width = W; c.height = HH;
   const top3 = r.slice(0, 3);
-  await Promise.race([Promise.all(["700 100px Handjet", "600 40px Plex"].map((f) => document.fonts.load(f, "אבA1"))), new Promise((z) => setTimeout(z, 2500))]).catch(() => {});
+  await Promise.race([document.fonts.load("700 100px Fredoka", "אבA1"), new Promise((z) => setTimeout(z, 2500))]).catch(() => {});
   const [back, ...fs] = await Promise.all([s.bg ? pic1(img(s, s.bg)) : null, ...top3.map((p) => (s.faces?.[p.key] ? pic1(img(s, s.faces[p.key])) : null))]);
   const cover = (i, x, y, w, h) => { const k = Math.max(w / i.width, h / i.height); g.drawImage(i, x + (w - i.width * k) / 2, y + (h - i.height * k) / 2, i.width * k, i.height * k); };
-  const INK = "#080a1a", SOFT = "#aab2e0", sq = (x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
-  const drawn = (k, x, y, u, c) => { for (let j = 0; j < 11; j++) for (let i = 0; i < 11; i++) if (lit(k, i, j)) sq(x + i * u, y + j * u, u * 0.84, u * 0.84, 1, c); };
-  g.fillStyle = INK; g.fillRect(0, 0, W, HH);
-  if (back) { cover(back, 0, 0, W, HH); g.fillStyle = "rgba(8,10,26,.78)"; g.fillRect(0, 0, W, HH); }
-  else for (let y = 20; y < HH; y += 40) for (let x = 20; x < W; x += 40) sq(x - 2, y - 2, 4, 4, 2, "#232a5c");
-  const fit = (t, f, size, max) => { do g.font = `${f[0]} ${size}px ${f[1]}, Plex, Rubik, sans-serif`; while (g.measureText(t).width > max && (size -= 3) > 22); };
-  g.textAlign = "center"; g.direction = "rtl";
-  g.fillStyle = "#fff"; fit("What is app?\u200e", [700, "Handjet"], 150, 960); g.fillText("What is app?\u200e", W / 2, 150);
-  g.fillStyle = "#8fe9ff"; fit(s.title, [600, "Plex"], 46, 960); g.fillText(s.title, W / 2, 222);
-  if (s.past?.length > 1) { g.fillStyle = SOFT; const t = `משחק ${s.game + 1} · המנצח הקודם: ${won(s.past[s.past.length - 2])}`; fit(t, [400, "Plex"], 34, 960); g.fillText(t, W / 2, 278); }
-  // each step is a column of lights, solid at the top and scattering towards the ground
-  const spots = [{ x: 540, h: 480, c: "#5dffa0", r: 116 }, { x: 206, h: 340, c: "#8fe9ff", r: 94 }, { x: 874, h: 250, c: "#8f9bff", r: 94 }];
-  top3.forEach((p, i) => {
-    const o = spots[i], w = 312, y = HH - 70 - o.h, x = o.x - w / 2, solid = 208, u = 26;
-    sq(x, y, w - 4, solid - 4, 10, o.c);
-    for (let j = 0; y + solid + j * u < HH - 74; j++) for (let k = 0; k < 12; k++) { const z = Math.max(5, 22 - j * 1.9); sq(x + k * u + (22 - z) / 2, y + solid + j * u + (22 - z) / 2, z, z, 2, o.c); }
-    g.fillStyle = INK; g.font = "700 170px Handjet, Plex, sans-serif"; g.fillText(String(i + 1), o.x, y + 128);
-    g.font = "600 44px Plex, sans-serif"; g.fillText(fmt(p.score), o.x, y + 184);
-    const cy = y - 92 - o.r, box = () => { g.beginPath(); g.roundRect(o.x - o.r, cy - o.r, o.r * 2, o.r * 2, o.r * 0.5); };
-    g.save(); box(); g.clip();
+  const INK = "#24104a", round = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+  g.fillStyle = AQUA; g.fillRect(0, 0, W, HH);
+  if (back) { cover(back, 0, 0, W, HH); g.globalAlpha = 0.72; g.fillStyle = AQUA; g.fillRect(0, 0, W, HH); g.globalAlpha = 1; }
+  const fit = (t, weight, size, max) => { do g.font = `${weight} ${size}px Fredoka, Rubik, sans-serif`; while (g.measureText(t).width > max && (size -= 3) > 22); };
+  g.textAlign = "center"; g.direction = "rtl"; g.fillStyle = INK;
+  fit("What is app?\u200e", 700, 128, 960); g.fillText("What is app?\u200e", W / 2, 150);
+  fit(s.title, 600, 50, 960); g.fillText(s.title, W / 2, 222);
+  if (s.past?.length > 1) { const t = `משחק ${s.game + 1}. המנצח הקודם: ${won(s.past[s.past.length - 2])}`; fit(t, 500, 36, 960); g.fillText(t, W / 2, 278); }
+  const spots = [{ x: 540, h: 480, c: CORAL, r: 112 }, { x: 206, h: 335, c: YELLOW, r: 92 }, { x: 874, h: 245, c: LILAC, r: 92 }];
+  if (!bare) top3.forEach((p, i) => {
+    const o = spots[i], w = 312, y = HH - 70 - o.h;
+    g.fillStyle = o.c; g.beginPath(); g.roundRect(o.x - w / 2, y, w, o.h, [110, 110, 0, 0]); g.fill();
+    if (!i) for (const x of [-42, 42]) { round(o.x + x, y + 300, 40, INK); round(o.x + x, y + 300, 32, "#fff"); round(o.x + x, y + 290, 14, INK); } // the winner's step looks up
+    g.fillStyle = INK; g.font = "700 140px Fredoka, sans-serif"; g.fillText(String(i + 1), o.x, y + 140);
+    g.font = "600 48px Fredoka, sans-serif"; g.fillText(fmt(p.score), o.x, y + 205);
+    const cy = y - 88 - o.r;
+    g.save(); g.beginPath(); g.arc(o.x, cy, o.r, 0, 7); g.clip();
     if (fs[i]) cover(fs[i], o.x - o.r, cy - o.r, o.r * 2, o.r * 2);
-    else { g.fillStyle = tint(p.key); g.fillRect(o.x - o.r, cy - o.r, o.r * 2, o.r * 2); g.fillStyle = INK; g.font = `600 ${o.r}px Plex, Rubik, sans-serif`; g.textBaseline = "middle"; g.fillText([...p.name][0], o.x, cy + 6); g.textBaseline = "alphabetic"; }
+    else { g.fillStyle = tint(p.key); g.fillRect(o.x - o.r, cy - o.r, o.r * 2, o.r * 2); g.fillStyle = INK; g.font = `600 ${o.r}px Fredoka, Rubik, sans-serif`; g.textBaseline = "middle"; g.fillText([...p.name][0], o.x, cy + 6); g.textBaseline = "alphabetic"; }
     g.restore();
-    g.lineWidth = 9; g.strokeStyle = o.c; box(); g.stroke();
-    if (!i) drawn("crown", o.x - 55, cy - o.r - 122, 10, o.c);
-    g.fillStyle = "#fff"; fit(p.name, [600, "Plex"], 50, w); g.fillText(p.name, o.x, y - 26);
+    g.lineWidth = 11; g.strokeStyle = INK; g.beginPath(); g.arc(o.x, cy, o.r, 0, 7); g.stroke();
+    if (!i) { g.save(); g.translate(o.x - 60, cy - o.r - 112); g.scale(5, 5); g.fillStyle = YELLOW; g.strokeStyle = INK; g.lineWidth = 2; g.lineJoin = "round"; const k = new Path2D(ICONS.crown[1]); g.stroke(k); g.fill(k); g.restore(); }
+    g.fillStyle = INK; fit(p.name, 600, 52, w); g.fillText(p.name, o.x, y - 26);
   });
   g.fillStyle = INK; g.fillRect(0, HH - 70, W, 70);
-  g.fillStyle = SOFT; const strip = s.past?.length > 1 ? "ניצחונות: " + s.players.filter((p) => p.wins).sort((a, b) => b.wins - a.wins).slice(0, 5).map((p) => `${p.name} ${p.wins}`).join(" · ") : `${s.players.length} שחקנים, ${s.n} שאלות`;
-  fit(strip, [400, "Plex"], 30, 1000); g.fillText(strip, W / 2, HH - 25);
+  g.fillStyle = "#fff"; const strip = s.past?.length > 1 ? "ניצחונות: " + s.players.filter((p) => p.wins).sort((a, b) => b.wins - a.wins).slice(0, 5).map((p) => `${p.name} ${p.wins}`).join(", ") : `${s.players.length} שחקנים, ${s.n} שאלות`;
+  fit(strip, 500, 32, 1000); g.fillText(strip, W / 2, HH - 24);
   return new Promise((z, x) => c.toBlob((b) => (b ? z(b) : x()), "image/jpeg", 0.9));
 }
 
 setInterval(() => {
-  const s = R.s;
-  if (!s || !["ask", "write", "all"].includes(s.phase)) return;
-  const left = Math.max(0, s.deadline - Date.now() - R.off);
-  const c = $("#clock"), b = $("#bar");
-  if (c) { c.textContent = Math.ceil(left / 1000); c.className = left < 5000 ? "hot" : ""; }
-  if (b) b.className = left < 5000 ? "hot" : "";
-  if (b) b.style.transform = `scaleX(${Math.min(1, left / s.total)})`;
+  const s = R.s, c = $("#clock");
+  if (!s || !c || !timed(s)) return;
+  const left = Math.max(0, s.deadline - Date.now() - R.off), sec = String(Math.ceil(left / 1000)), hot = left < 5000;
+  if (c.textContent !== sec) { c.textContent = sec; if (hot) beat(c); }
+  c.className = hot ? "hot" : "";
+  level(Math.min(1, left / s.total));
 }, 200);
 
 const m = location.pathname.match(/^\/r\/([A-Za-z0-9]{6})/);
