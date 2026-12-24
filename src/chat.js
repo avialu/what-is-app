@@ -109,7 +109,16 @@ function senders(msgs) {
 }
 
 const shuf = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const pick = (a, n) => shuf(a).slice(0, n);
+// n random items that pass a test. Looks only until it has enough, so a long chat isn't scanned for each question.
+const pick = (a, n, ok = () => true) => {
+  const left = [...a], out = [];
+  for (let i = 0; i < left.length && out.length < n; i++) {
+    const j = i + ((Math.random() * (left.length - i)) | 0);
+    [left[i], left[j]] = [left[j], left[i]];
+    if (ok(left[i])) out.push(left[i]);
+  }
+  return out;
+};
 const words = (t) => t.replace(/https?:\S+/g, "").match(/[\p{L}][\p{L}'"׳״]*/gu) || [];
 const fmt = (n) => n.toLocaleString("he-IL");
 
@@ -268,9 +277,8 @@ function buildPools(msgs, members, { skip = new Set(), banned = [], files = new 
     if (pools.next.length >= 24) break;
     const p = g.p;
     if (p.text.length < 8 || used.has(g.m.text) || used.has(p.text)) continue;
-    const alt = G3.filter((x) => x.m.text !== g.m.text && x.m.text !== p.text && Math.abs(x.m.text.length - g.m.text.length) < 45 && Math.abs(x.m.at - g.m.at) > 18e5);
-    const mine = alt.filter((x) => x.m.from === g.m.from);
-    const wrong = [...new Set([...pick(mine, 3), ...pick(alt, 6)].map((x) => x.m.text))].slice(0, 3);
+    const other = (x) => x.m.text !== g.m.text && x.m.text !== p.text && Math.abs(x.m.text.length - g.m.text.length) < 45 && Math.abs(x.m.at - g.m.at) > 18e5;
+    const wrong = [...new Set([...pick(G3, 3, (x) => other(x) && x.m.from === g.m.from), ...pick(G3, 6, other)].map((x) => x.m.text))].slice(0, 3);
     if (wrong.length < 3) continue;
     used.add(g.m.text); used.add(p.text);
     const o = shuf([g.m.text, ...wrong]);

@@ -1,7 +1,7 @@
 :root{--bg:#0d3b36;--deep:#082a27;--line:#1f5a52;--mint:#dcf8c6;--paper:#fff;--ink:#12211f;--yel:#ffd23f;--red:#ff6b57;--soft:#a9cfc6;color-scheme:dark}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%}html:has(.boss .big){scroll-padding-bottom:110px}
 body{background:var(--bg);color:#fff;font:400 17px/1.45 Rubik,system-ui,sans-serif;min-height:100dvh;overflow-wrap:anywhere}
 #app{max-width:560px;margin:auto;padding:max(14px,env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));min-height:100dvh;display:flex;flex-direction:column}
 section{display:flex;flex-direction:column;gap:14px}
@@ -82,6 +82,7 @@ details label{display:block;margin-top:12px;font-size:15px}details label>*{margi
 .secret .face{box-shadow:0 0 0 5px var(--paper)}.card .btn.alt{background:var(--line)}
 .cup{color:var(--yel);font-size:15px;white-space:nowrap}.end h3{margin-top:6px}.end .rank small{min-width:74px}
 .modes button{flex:1}
+.back{align-self:flex-start;margin:-8px 0}
 .res .by{display:flex;gap:4px}.res .by .face{width:30px;height:30px}.res.pics .by{background:none;padding:0}
 .cover{display:flex;gap:12px;align-items:center}.cover img{width:64px;height:64px;border-radius:50%;object-fit:cover;flex:none}.cover .file{flex:1}
 .crest{width:112px;height:112px;border-radius:50%;object-fit:cover;align-self:center;border:4px solid var(--mint)}
