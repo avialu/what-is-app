@@ -41,9 +41,8 @@ const br = await chromium.launch();
 async function phone(w) {
   const c = await br.newContext({ viewport: { width: w, height: w < 700 ? (w < 360 ? 568 : 780) : 900 }, locale: "he-IL", isMobile: w < 700, hasTouch: w < 700, bypassCSP: true });
   const p = await c.newPage();
-  if (process.env.NOFONT) await p.route("**/fonts.g*/**", (r) => r.abort());
   p.on("pageerror", (e) => note("page error: " + e.message, String(w)));
-  p.on("console", (m) => m.type() === "error" && !/ERR_|fonts/.test(m.text()) && note("console: " + m.text(), String(w)));
+  p.on("console", (m) => m.type() === "error" && !/ERR_/.test(m.text()) && note("console: " + m.text(), String(w)));
   return p;
 }
 async function look(p, name, w) {
