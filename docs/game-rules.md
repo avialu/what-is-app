@@ -46,5 +46,8 @@ The host picks it on the opening screen (the export doesn't include it). It is t
 ## Another game
 `POST /api/room/CODE/again` replaces the questions and resets the score. The players, profile pictures and wins (`wins`, `past`) stay.
 
+## Leaving and deleting
+Every screen outside a question has a way back to the home screen, because the installed app has no browser button. A player who leaves the lobby is taken off the list; whoever leaves the results can come back with the room's code. Only the host can delete the room, from the lobby or the results, and that takes two separate taps, like ending a game early.
+
 ## Home screen
 The site can be added to the phone's home screen as an app. The Worker serves `/manifest.webmanifest` and `/icons/*.png` (from `src/icons/`, source `icon.svg`).

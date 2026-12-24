@@ -128,7 +128,7 @@ async function game(w) {
   say({ t: "leave" }); bot.ws.close();
   await h.context().close(); await g.context().close();
 }
-try { for (const w of SIZES) await Promise.all([setup(w), game(w)]); } finally { await br.close(); }
+try { await Promise.all(SIZES.flatMap((w) => [setup(w), game(w)])); } finally { await br.close(); }
 for (const [what, where] of [...bad].sort()) console.log("-", what, `[${where.size}: ${[...where].slice(0, 3).join(", ")}${where.size > 3 ? "…" : ""}]`);
 console.log(bad.size ? `${bad.size} problems` : "ok   every screen, no problems", "| pictures in", OUT);
 process.exit(bad.size ? 1 : 0);

@@ -88,7 +88,9 @@ await g2.click("#home"); ok((await g2.locator(".home").count()) && (await g2.inn
 await g2.fill("#code", code); await g2.click("#jf button"); await g2.waitForSelector(".end"); ok(true, "the code brings them back to the results");
 
 // ---- delete ----
-await h.click("#wipe"); await h.click("#wipe"); await h.waitForSelector(".home"); await g.waitForSelector(".home");
+await h.click("#wipe"); await h.click("#wipe"); await h.waitForTimeout(500);
+ok((await fetch(`${B}/api/room/${code}/info`)).ok, "an accidental double tap doesn't delete");
+await h.click("#wipe"); await h.waitForSelector(".home"); await g.waitForSelector(".home");
 ok((await fetch(`${B}/api/room/${code}/info`)).status === 404, "a second tap deletes the room"); await until(async () => (await kept(h)) === 0, "chat dropped"); ok(true, "and the chat on the host's phone");
 await h.click("#new"); const opened = await h.evaluate(() => window.__opened);
 await h.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); dispatchEvent(new Event("online")); }); await h.waitForTimeout(800);

@@ -40,7 +40,7 @@ with sync_playwright() as p:
         if not seen or seen[-1]!=(s["game"],s["i"]):
           seen.append((s["game"],s["i"]));s["q"]["k"]!="act" and texts.append(json.dumps([s["q"].get("q"),s["q"].get("b"),s["q"].get("img"),s["opts"] if s["q"]["k"] =="fake" else s["result"]["fact"] if s["q"]["k"]=="imp" else 0],ensure_ascii=False))
           if s["q"].get("img") is not None:h.wait_for_function("[...document.querySelectorAll('.photo img')].every(i=>i.naturalWidth>0)",timeout=8000);imgs.append(s["q"]["img"])
-        if s["i"]>=stop:h.click("[data-a=finish]");h.click("[data-a=finish]")
+        if s["i"]>=stop:h.click("[data-a=finish]");h.wait_for_timeout(500);h.click("[data-a=finish]")
         else:h.click("[data-a=next]")
       h.wait_for_timeout(120)
     h.wait_for_selector("#pod:not([hidden])");return st(h)
@@ -72,7 +72,7 @@ with sync_playwright() as p:
   ok(len(set(texts))==len(texts),f"{len(texts)} questions over three games, none repeated "+str([t for t in set(texts) if texts.count(t)>1]));ok(len(set(imgs))==len(imgs),f"{len(imgs)} photos shown, all loaded, none from a previous game")
   h.wait_for_timeout(400);h.screenshot(path="/tmp/ui/10end3.png",full_page=True)
   g=A[1];g.evaluate("window.__off=1;window.__w.close()");g.wait_for_timeout(400);late.evaluate("window.__off=1;window.__w.close()")
-  h.click("#wipe");h.click("#wipe");h.wait_for_selector(".home");ok(h.evaluate("new Promise(z=>{const q=indexedDB.open('cg');q.onsuccess=()=>{const t=q.result.transaction('k').objectStore('k').count();t.onsuccess=()=>z(t.result)}})")==0,"room deleted: the chat is gone from the host's phone")
+  h.click("#wipe");h.wait_for_timeout(500);h.click("#wipe");h.wait_for_selector(".home");ok(h.evaluate("new Promise(z=>{const q=indexedDB.open('cg');q.onsuccess=()=>{const t=q.result.transaction('k').objectStore('k').count();t.onsuccess=()=>z(t.result)}})")==0,"room deleted: the chat is gone from the host's phone")
   g.evaluate("window.__off=0");g.wait_for_timeout(7000);ok(g.evaluate("document.querySelector('#net').hidden") and g.locator(".end").count()==1,"a phone that was away stops reconnecting and keeps the results")
   ok(not errs,"no page errors "+str(errs))
 raise SystemExit(1 if bad else 0)

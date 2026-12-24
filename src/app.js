@@ -34,12 +34,12 @@ const cats = (m) => (isDuo(m) ? CATS.filter((c) => !CROWD.has(c[0])).map((c) => 
 const cat = (k, m) => cats(m).find((c) => c[0] === k) || CATS.find((c) => c[0] === k) || [k, "💬", ""]; // a room opened before a category was removed
 const toast = (t) => { const e = $("#toast"); e.textContent = t; e.className = "on"; clearTimeout(toast.t); toast.t = setTimeout(() => (e.className = ""), 3200); };
 // A new screen starts at its heading, so a screen reader reads what changed.
-function arrive(e = $("h1,h2", app)) { if (!e) return; e.tabIndex = -1; e.focus({ preventScroll: true }); }
-// A step that can't be undone needs a second tap within a few seconds. True on the second one.
+function arrive(e = $("h1:not([aria-hidden]),h2", app)) { if (!e) return; e.tabIndex = -1; e.focus({ preventScroll: true }); }
+// A step that can't be undone needs a second tap within a few seconds. True on the second one. An accidental double tap doesn't count.
 function sure(b, ask) {
-  if (b.dataset.sure) return true;
+  if (b.dataset.sure) return Date.now() - b.dataset.sure > 400;
   const label = b.textContent;
-  b.dataset.sure = 1; b.textContent = ask;
+  b.dataset.sure = Date.now(); b.textContent = ask;
   setTimeout(() => { delete b.dataset.sure; b.textContent = label; }, 4000);
   return false;
 }
@@ -337,24 +337,25 @@ async function go(code) {
   code = code.toUpperCase();
   history.replaceState(null, "", "/r/" + code);
   R.code = code; R.s = null; R.key = "";
+  const visit = (R.visit = {}), left = () => R.visit !== visit; // went back to the home screen in the meantime
   app.innerHTML = `<section class="join"><p class="wait" id="in" role="status">נכנסים…</p><button class="link" id="home">חזרה למסך הראשי</button></section>`;
   $("#home").onclick = leave;
   for (let t = 0; ; t++) {
     try {
       const r = await fetch(`/api/room/${code}/info`);
-      if (R.code !== code) return; // gave up waiting
+      if (left()) return;
       if (r.status === 404) { history.replaceState(null, "", "/"); home(); return toast("החדר לא קיים או שכבר נסגר"); }
       if (r.ok) { R.info = await r.json(); break; }
     } catch {}
-    if (R.code !== code) return;
+    if (left()) return;
     if (t) $("#in").textContent = "אין חיבור לחדר. מנסים שוב…";
     await new Promise((r) => setTimeout(r, Math.min(5000, 800 * (t + 1))));
-    if (R.code !== code) return;
+    if (left()) return;
   }
   bg(R.info.bg ? img(R.info, R.info.bg) : "");
   const me = store.get(code);
   if (me?.hostKey) await keep.load(code);
-  if (R.code !== code) return;
+  if (left()) return;
   if (me?.token) connect({}); else joinForm();
 }
 // Back to the home screen: in the home-screen app there is no browser button for it.
@@ -365,7 +366,7 @@ function leave() {
 // Forgets the room, so that nothing reconnects to it later from another screen.
 function exit() {
   const ws = R.ws;
-  R.stop = true; R.ws = R.s = R.code = R.pend = null; R.key = "";
+  R.stop = true; R.ws = R.s = R.code = R.pend = R.visit = null; R.key = "";
   if (ws) { ws.onclose = ws.onmessage = null; ws.close(); }
   net(true); R.lock?.release?.().catch(() => {}); R.lock = null;
   history.replaceState(null, "", "/");
@@ -512,7 +513,7 @@ function write(s, boss) {
     $("#sa").onclick = () => send({ t: "act", text: $("#act").value }) || toast("אין חיבור כרגע. מתחבר שוב");
   } else {
     const [h, p] = { act: ["חיקוי בהכנה אצל", "עוד רגע תנחשו את מי מחקים"], fake: ["זיוף בהכנה אצל", "עוד רגע תחפשו את ההודעה המזויפת"], me: ["תשובה סודית אצל", "עוד רגע תנחשו מה נבחר"] }[k];
-    app.innerHTML = `${top(s)}<section class="q"><h1>${cat(k)[1]}</h1><h2>${h} ${esc(a?.name)}</h2><p class="lead">${p}</p></section>${bossBar(s, boss)}`;
+    app.innerHTML = `${top(s)}<section class="q"><h1 aria-hidden="true">${cat(k)[1]}</h1><h2>${h} ${esc(a?.name)}</h2><p class="lead">${p}</p></section>${bossBar(s, boss)}`;
   }
   wire(s);
 }
@@ -613,7 +614,7 @@ function reveal(s, boss) {
   // for two, a face next to the answer each one chose, instead of a count
   const picked = (i) => { const l = s.players.filter((p) => r.picks?.[p.id] === i); return l.length ? `<b class="by" aria-label="${esc(l.map((p) => p.name).join(", "))}">${l.map((p) => face(s, p.key)).join("")}</b>` : ""; };
   const list = s.opts.map((o, i) => ({ o, i })).filter((x) => !(same || s.q.k === "vote") || r.counts[x.i]).sort((a, b) => (vote ? r.counts[b.i] - r.counts[a.i] : 0));
-  const list_ = `<div class="res ${r.c ? "slim" : ""} ${pics ? "pics" : ""}">${list.map(({ o, i }) => `<div class="${r.right.includes(i) ? "right" : ""} ${i === s.mine ? "mine" : ""}">${pics ? `<img src="${img(s, pics[i])}" alt="תמונה ${i + 1}${r.right.includes(i) ? ", התשובה הנכונה" : ""}">` : `${duo ? "" : `<em style="width:${(r.counts[i] / max) * 100}%"></em>`}${!vote && r.right.includes(i) ? `<i class="ok" role="img" aria-label="התשובה הנכונה">✓</i>` : ""}${who(s) ? face(s, keyOf(s, o, i)) : ""}<span dir="auto">${esc(o)}${s.subs?.[i] ? `<small>${esc(s.subs[i])}</small>` : ""}</span>`}${duo ? picked(i) : `<b>${r.counts[i]}</b>`}</div>`).join("")}</div>`, fact = `${actor && s.q.k !== "me" ? `<p class="fact">${s.q.k === "fake" ? `הזיוף של ${esc(actor.name)} עבד על ${fooled} מתוך ${votes}` : `${esc(actor.name)} בתפקיד ${esc(s.opts[r.right[0]])}. זיהו ${votes - fooled} מתוך ${votes}`}</p>` : r.fact ? `<p class="fact">${esc(r.fact)}</p>` : ""}`;
+  const list_ = `<div class="res ${r.c ? "slim" : ""} ${pics ? "pics" : ""}">${list.map(({ o, i }) => `<div class="${r.right.includes(i) ? "right" : ""} ${i === s.mine ? "mine" : ""}">${pics ? `<img src="${img(s, pics[i])}" alt="תמונה ${i + 1}${r.right.includes(i) ? ", התשובה הנכונה" : ""}${i === s.mine ? ", הבחירה שלכם" : ""}">` : `${duo ? "" : `<em style="width:${(r.counts[i] / max) * 100}%"></em>`}${!vote && r.right.includes(i) ? `<i class="ok" role="img" aria-label="התשובה הנכונה">✓</i>` : ""}${who(s) ? face(s, keyOf(s, o, i)) : ""}<span dir="auto">${esc(o)}${s.subs?.[i] ? `<small>${esc(s.subs[i])}</small>` : ""}</span>`}${duo ? picked(i) : `<b>${r.counts[i]}</b>`}</div>`).join("")}</div>`, fact = `${actor && s.q.k !== "me" ? `<p class="fact">${s.q.k === "fake" ? `הזיוף של ${esc(actor.name)} עבד על ${fooled} מתוך ${votes}` : `${esc(actor.name)} בתפקיד ${esc(s.opts[r.right[0]])}. זיהו ${votes - fooled} מתוך ${votes}`}</p>` : r.fact ? `<p class="fact">${esc(r.fact)}</p>` : ""}`;
   app.innerHTML = `${top(s)}<section class="q ${r.c ? "seen" : ""}">${prompt_(s)}<p class="say ${me.last ? "good" : ""}">${verdict(s)}</p>
     ${list_ + fact + chat(s)}${stats(s)}
     ${boss ? "" : `<p class="wait">המארח ימשיך לשאלה הבאה</p>`}</section>${bossBar(s, boss)}`;
