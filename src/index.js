@@ -47,9 +47,9 @@ const MAX_FACE = 80_000;
 const MAX_GAME = 1_500_000;
 const isJpeg = (data) => { const b = new Uint8Array(data, 0, Math.min(3, data.byteLength)); return b[0] === 0xff && b[1] === 0xd8; };
 // build.mjs writes the fingerprint of the page's own script into the page. The browser runs that script and no other.
-// and the address of the script that builds questions in the background
-const QUESTIONS = /\/questions-\w+\.js/.exec(html)[0];
 const SCRIPT = /sha256-[\w+/=]+/.exec(html)[0];
+// the address of the script that builds the questions of a long chat, as the page asks for it
+const QUESTIONS = /\/questions-\w+\.js/.exec(html)[0];
 const MAX_IMAGES = 160;
 const base = (game) => (game || 0) * 1e6; // every game in a room gets its own picture numbers, so phones never show a cached picture from the previous game
 

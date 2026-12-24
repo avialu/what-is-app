@@ -6,7 +6,7 @@ How the game decides what to ask, how it scores and what it filters. Each of the
 The file decides (`autoMode` in app.js): two people is a game for two, otherwise a group. Without a file, the number of names decides. With two, the host only chooses whether they are a couple (`couple`) or not (`two`), because the file doesn't know that.
 `SHARE` in chat.js sets how much of each category by size: two, up to 5, up to 12, more. During the game the server replaces a question that doesn't suit the number of connected players (`fits`) with one from `spare`.
 For two there are no categories that need a group (`CROWD`), "who knows me" appears more than the other general ones, and questions with only two answers are at most a fifth of the game as long as there is other material from the chat. The reveal shows who chose what, without numbers.
-Tests: `node test/duo.mjs`, and `python3 test/duo_ui.py` against `npm run dev`.
+Tests: `node test/duo.mjs`, and `node test/couple.mjs` against `npm run dev`.
 
 ## Two groups of mini-games
 - Based on the chat, on by default: only what has one correct answer in the history (`quote`, `pair`, `most`, `word`, `photo`, `pic`, `next`).

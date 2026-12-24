@@ -9,7 +9,9 @@ const put = (path, body, headers = { "x-host": hostKey }) => fetch(`${B}/api/roo
 ok((await put("img/0", jpg(300_000))) === 200, "a picture of a normal size goes in");
 ok((await put("img/1", jpg(400_001))) === 413, "a picture that is too big is refused");
 const s = await put("img/1", stream(5_000_000)); ok(s === 413 || s === "cut", "also when its size isn't declared: " + s);
-ok((await put("img/1", new Uint8Array(2000))) === 400, "a file that isn't a picture is refused");
+// wrangler dev sometimes loses its connection after the cut above ("Network connection lost"), so a request that never arrived is sent once more
+let junk = await put("img/1", new Uint8Array(2000)); if (junk === "cut" || junk >= 500) junk = await put("img/1", new Uint8Array(2000));
+ok(junk === 400, "a file that isn't a picture is refused");
 ok((await put("img/1", jpg(2000), { "x-host": "guess" })) === 403, "only the host sends pictures of the game");
 ok((await put("face", jpg(2000), { "x-player": "guess" })) === 403, "only players send profile pictures");
 ok((await put("face", jpg(400_001), { "x-host": hostKey, "x-bg": "1" })) === 413, "the group picture has a limit too");
