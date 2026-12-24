@@ -5,6 +5,7 @@ Avia owns the project and often works from a phone.
 
 ## Read first
 - `docs/game-rules.md`: categories, scoring, content selection, filtering. `README.md`: the public introduction, and the tests. When behaviour changes, update them in the same PR.
+- For any visual or animation work, use the skills in `.claude/skills/`: `motion-design`, `gsap-core`, `gsap-timeline`, `gsap-plugins`, `gsap-performance`.
 
 ## Where things live
 - `src/chat.js`: reads the export and builds questions, in the host's browser. `src/app.js`, `src/style.css`: screens. `src/index.js`: Worker and one Durable Object per room. `src/fonts.css`, `src/fonts/`: the fonts, served by the Worker.
