@@ -40,10 +40,10 @@ await h.reload(); await h.waitForSelector("#go"); await h.click("#go"); await h.
 ok((await state(h)).game === 1, "another game right after a reload"); await h.click("#wipe"); await h.waitForTimeout(500); await h.click("#wipe"); await h.waitForSelector(".home");
 
 // changes while the room is waiting for its questions
-await h.click("#new"); await h.setInputFiles("#f", files); await settled(h);
-await h.evaluate(() => { const c = document.querySelectorAll("#ppl input[type=checkbox]"); c[3].click(); document.querySelector("#go").click(); c[2].click(); document.querySelector("#back").click(); });
-ok((await h.locator(".setup").count()) && (await h.innerText("#toast")).includes("עוד רגע"), "back while the room is opening: says to wait a moment");
-await h.waitForSelector(".join .chips", { timeout: 60000 }); ok((await h.locator(".chips button").count()) === 2, "a name taken off during the wait is out of the room too");
+const w = await phone(); await w.goto(B); await w.click("#new"); await w.setInputFiles("#f", files); await settled(w);
+await w.evaluate(() => { const c = document.querySelectorAll("#ppl input[type=checkbox]"); c[3].click(); document.querySelector("#go").click(); c[2].click(); document.querySelector("#back").click(); });
+ok((await w.locator(".setup").count()) && (await w.innerText("#toast")).includes("עוד רגע"), "back while the room is opening: says to wait a moment");
+await w.waitForSelector(".join .chips", { timeout: 60000 }); ok((await w.locator(".chips button").count()) === 2, "a name taken off during the wait is out of the room too");
 
 // no worker: the page does it alone
 const x = await phone(); await x.route("**/questions-*.js", (r) => r.abort());
