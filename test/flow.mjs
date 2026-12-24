@@ -93,6 +93,18 @@ ok((await fetch(`${B}/api/room/${code}/info`)).status === 404, "a second tap del
 await h.click("#new"); const opened = await h.evaluate(() => window.__opened);
 await h.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); dispatchEvent(new Event("online")); }); await h.waitForTimeout(800);
 ok((await h.locator(".setup").count()) && (await h.evaluate(() => window.__opened)) === opened, "back from another app after a deletion: still on the setup screen");
+// ---- the host drops while a player is typing ----
+{
+  const r = await (await fetch(`${B}/api/room`, { method: "POST", body: JSON.stringify({ title: "t", members: P, questions: [{ k: "imp", q: "מי המתחזה?", w: ["פיצה", "סושי"] }] }) })).json();
+  await h.goto(B); await h.evaluate(([c, k]) => localStorage.setItem("cg:" + c, JSON.stringify({ hostKey: k })), [r.code, r.hostKey]);
+  for (const [i, p] of A.entries()) { await p.goto(`${B}/r/${r.code}`); await p.locator(".chips button").nth(i).click(); await p.waitForSelector(".lobby"); }
+  await until(async () => (await state(h)).players.length === 3, "three again"); await h.click("[data-a=next]");
+  await g.waitForSelector("#act");
+  ok(await g.evaluate(() => /^H[12]$/.test(document.activeElement.tagName)), "a new screen starts at its heading");
+  await g.click("#act"); await g.keyboard.type("עגול"); await g.evaluate(() => (window.__box = document.querySelector("#act")));
+  await h.evaluate(() => { window.__off = 1; window.__w.close(); }); await g.waitForSelector("[data-a=skip]");
+  ok(await g.evaluate(() => document.activeElement === window.__box && window.__box.value === "עגול"), "whoever is typing keeps the text and the keyboard, and can now move the game on");
+}
 // ---- no connection ----
 await g.route("**/info", (r) => r.abort()); await g.goto(`${B}/r/ABCDEF`); await g.waitForFunction(() => document.querySelector("#in")?.textContent.includes("אין חיבור"));
 ok(true, "no connection: says so"); await g.click("#home"); await g.waitForTimeout(2500); ok(await g.locator(".home").count(), "and there is a way out");
